@@ -23,8 +23,6 @@ pub struct SimulationWorld {
 impl SimulationWorld {
     pub fn new(config:SimulationConfig)->Result<Self,SimulationError>{
         if config.gravity.iter().any(|v|!v.is_finite())||!config.timestep.is_finite()||config.timestep<=0.||config.max_steps==0{return Err(SimulationError::InvalidConfig);}
-        let mut params=IntegrationParameters::default();params.dt=config.timestep;
-        let _=params;
         Ok(Self{config,pipeline:PhysicsPipeline::new(),islands:IslandManager::new(),
             broad_phase:BroadPhaseMultiSap::new(),narrow_phase:NarrowPhase::new(),
             bodies:RigidBodySet::new(),colliders:ColliderSet::new(),
@@ -59,7 +57,7 @@ impl SimulationWorld {
     pub fn body_state(&self,id:&str)->Result<BodyState,SimulationError>{
         let handle=self.handles.get(id).ok_or_else(||SimulationError::UnknownBody(id.into()))?;
         let body=self.bodies.get(*handle).ok_or_else(||SimulationError::UnknownBody(id.into()))?;
-        let p=body.translation();let q=body.rotation();let v=body.linvel();
+        let p=body.translation();let q=body.rotation().quaternion();let v=body.linvel();
         Ok(BodyState{id:id.into(),translation:[p.x,p.y,p.z],rotation:[q.i,q.j,q.k,q.w],linear_velocity:[v.x,v.y,v.z]})
     }
     pub fn report(&self)->SimulationReport{
