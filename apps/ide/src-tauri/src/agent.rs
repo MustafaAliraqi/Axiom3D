@@ -520,4 +520,57 @@ mod tests {
         assert_eq!(first_body["messages"][0]["content"], "Add a cube named Block.");
         assert_eq!(second_body["messages"][2]["content"], r#"{"created":{"id":"node-1"}}"#);
     }
+    fn test_scene() -> Arc<Mutex<Value>> {
+        Arc::new(Mutex::new(json!({
+            "schema_version": 1,
+            "nodes": [{
+                "id": "cube-1",
+                "name": "Cube",
+                "kind": "cube",
+                "transform": {
+                    "translation": [0.0, 0.6, 0.0],
+                    "scale": [1.0, 1.0, 1.0]
+                }
+            }]
+        })))
+    }
+
+    #[test]
+    fn scene_tools_add_move_and_inspect_a_single_staged_scene() {
+        let scene = test_scene();
+        let add = SceneTool { scene: Arc::clone(&scene), action: SceneAction::AddPrimitive };
+        let created: Value = serde_json::from_str(&add.execute(
+            r#"{"name":"Gear","kind":"cube","translation":[1,2,3],"scale":[2,2,2]}"#
+        ).unwrap()).unwrap();
+        let created_id = created["created"]["id"].as_str().unwrap().to_owned();
+        assert_eq!(created["created"]["name"], "Gear");
+        assert_eq!(created["created"]["transform"]["translation"], json!([1.0, 2.0, 3.0]));
+
+        let move_tool = SceneTool { scene: Arc::clone(&scene), action: SceneAction::MovePrimitive };
+        let moved: Value = serde_json::from_str(&move_tool.execute(&format!(
+            r#"{{"id":"{created_id}","translation":[4,5,6]}}"#
+        )).unwrap()).unwrap();
+        assert_eq!(moved["moved_id"], created_id);
+        assert_eq!(moved["translation"], json!([4.0, 5.0, 6.0]));
+
+        let inspect = SceneTool { scene: Arc::clone(&scene), action: SceneAction::Inspect };
+        let snapshot: Value = serde_json::from_str(&inspect.execute("{}").unwrap()).unwrap();
+        assert_eq!(snapshot["nodes"].as_array().unwrap().len(), 2);
+        assert_eq!(snapshot["nodes"][1]["transform"]["translation"], json!([4.0, 5.0, 6.0]));
+    }
+
+    #[test]
+    fn scene_tools_reject_invalid_vectors_and_do_not_partially_mutate() {
+        let scene = test_scene();
+        let add = SceneTool { scene: Arc::clone(&scene), action: SceneAction::AddPrimitive };
+        assert!(add.execute(r#"{"name":"Bad","kind":"cube","translation":[0,1]}"#).is_err());
+        assert!(add.execute(r#"{"name":"Bad","kind":"cube","scale":[1,0,1]}"#).is_err());
+        assert!(add.execute(r#"{"name":"Bad","kind":"cube","translation":[0,1,1e999]}"#).is_err());
+        assert_eq!(scene.lock().unwrap()["nodes"].as_array().unwrap().len(), 1);
+
+        let move_tool = SceneTool { scene: Arc::clone(&scene), action: SceneAction::MovePrimitive };
+        assert!(move_tool.execute(r#"{"id":"cube-1","translation":[1,2]}"#).is_err());
+        assert_eq!(scene.lock().unwrap()["nodes"][0]["transform"]["translation"], json!([0.0, 0.6, 0.0]));
+    }
+
 }
