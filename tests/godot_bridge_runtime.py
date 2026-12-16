@@ -3,8 +3,8 @@ import os
 import socket
 import subprocess
 import sys
-import time
 import tempfile
+import time
 
 GODOT = sys.argv[1]
 PROJECT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "integrations", "godot"))
@@ -13,8 +13,7 @@ PORT = 39177
 TOKEN = "axiom3d-ci-runtime-token"
 
 
-def request(sock, payload):
-    sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+def read_response(sock):
     data = bytearray()
     while not data.endswith(b"\n"):
         chunk = sock.recv(65536)
@@ -24,6 +23,18 @@ def request(sock, payload):
         if len(data) > 4 * 1024 * 1024:
             raise RuntimeError("Godot response exceeded 4 MiB")
     return json.loads(data.decode("utf-8"))
+
+
+def request(sock, payload, fragmented=False):
+    encoded = (json.dumps(payload) + "\n").encode("utf-8")
+    if fragmented:
+        split = max(1, len(encoded) // 2)
+        sock.sendall(encoded[:split])
+        time.sleep(0.05)
+        sock.sendall(encoded[split:])
+    else:
+        sock.sendall(encoded)
+    return read_response(sock)
 
 
 def main():
@@ -50,6 +61,7 @@ def main():
             log_file.seek(0)
             details = log_file.read().decode("utf-8", errors="replace")[-12000:]
             raise RuntimeError(f"Godot editor plugin did not open its loopback listener. Editor log:\n{details}")
+
         with connected as sock:
             sock.settimeout(5)
             caps = request(sock, {
@@ -58,7 +70,49 @@ def main():
             })
             assert caps["ok"] is True, caps
             assert caps["request_id"] == "ci-capabilities", caps
-            assert "scene.snapshot" in caps["result"]["operations"], caps
+            operations = caps["result"]["operations"]
+            for operation in ["scene.snapshot", "node.set_transform", "mesh.create_triangles", "project.save"]:
+                assert operation in operations, caps
+
+            snapshot = request(sock, {
+                "protocol": 1, "request_id": "ci-snapshot-1", "token": TOKEN,
+                "operation": "scene.snapshot", "args": {},
+            }, fragmented=True)
+            assert snapshot["ok"] is True, snapshot
+            assert snapshot["result"]["root"] == "Axiom3DTestScene", snapshot
+            assert any(item["name"] == "TestNode" for item in snapshot["result"]["objects"]), snapshot
+
+            transformed = request(sock, {
+                "protocol": 1, "request_id": "ci-transform", "token": TOKEN,
+                "operation": "node.set_transform",
+                "args": {
+                    "path": "TestNode",
+                    "translation": [4, 5, 6],
+                    "rotation": [0, 0, 0],
+                    "scale": [1, 1, 1],
+                },
+            })
+            assert transformed["ok"] is True, transformed
+
+            created = request(sock, {
+                "protocol": 1, "request_id": "ci-mesh", "token": TOKEN,
+                "operation": "mesh.create_triangles",
+                "args": {
+                    "name": "AxiomBridgeTriangle",
+                    "vertices": [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+                    "faces": [[0, 1, 2]],
+                },
+            })
+            assert created["ok"] is True, created
+            assert created["result"]["triangles"] == 1, created
+
+            saved = request(sock, {
+                "protocol": 1, "request_id": "ci-save", "token": TOKEN,
+                "operation": "project.save", "args": {"path": "runtime-smoke.tscn"},
+            })
+            assert saved["ok"] is True, saved
+            saved_path = os.path.join(PROJECT, "axiom3d_exports", "runtime-smoke.tscn")
+            assert os.path.isfile(saved_path), saved_path
 
             unauthorized = request(sock, {
                 "protocol": 1, "request_id": "ci-unauthorized", "token": "wrong",
@@ -74,7 +128,7 @@ def main():
             assert unsupported["ok"] is False, unsupported
             assert unsupported["error"]["code"] == "unsupported_operation", unsupported
 
-        print("Godot 4 editor runtime bridge smoke test passed: listener, capability negotiation, token rejection, and operation allow-list.")
+        print("Godot 4 editor runtime test passed: plugin startup, capabilities, fragmented JSONL, scene snapshot, transform write, triangle mesh creation, project save, authentication and allow-list.")
     finally:
         process.terminate()
         try:
