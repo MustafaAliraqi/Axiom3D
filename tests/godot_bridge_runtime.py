@@ -177,7 +177,31 @@ def main():
             assert malformed_protocol["ok"] is False, malformed_protocol
             assert malformed_protocol["error"]["code"] == "protocol_mismatch", malformed_protocol
 
-        print("Godot 4 editor runtime test passed: plugin startup, capabilities, fragmented JSONL, scene snapshot, transform write, triangle mesh creation, project save, authentication and allow-list.")
+        # Exercise disconnect/reconnect lifecycle on the same editor process.
+        # The plugin must release a closed peer and accept the next client.
+        for cycle in range(3):
+            deadline = time.time() + 10
+            last_error = None
+            while time.time() < deadline:
+                try:
+                    with socket.create_connection((HOST, PORT), timeout=1) as reconnect:
+                        reconnect.settimeout(3)
+                        reply = request(reconnect, {
+                            "protocol": 1, "request_id": f"ci-reconnect-{cycle}",
+                            "token": TOKEN, "operation": "capabilities", "args": {},
+                        })
+                        assert reply["ok"] is True, reply
+                        assert reply["request_id"] == f"ci-reconnect-{cycle}", reply
+                    last_error = None
+                    break
+                except (OSError, RuntimeError, AssertionError) as error:
+                    last_error = error
+                    time.sleep(0.2)
+            if last_error is not None:
+                raise RuntimeError(f"Godot bridge failed reconnect cycle {cycle}: {last_error}")
+            time.sleep(0.1)
+
+        print("Godot 4 editor runtime test passed: startup, capabilities, fragmented JSONL, scene snapshot, transform read-back, mesh creation, PackedScene save, auth/allow-list rejection, and three reconnect cycles.")
     finally:
         process.terminate()
         try:
