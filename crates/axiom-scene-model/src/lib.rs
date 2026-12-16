@@ -137,23 +137,15 @@ impl Scene {
         if constraint.id.trim().is_empty() || self.constraints.iter().any(|c|c.id==constraint.id) {
             return Err(SceneError::DuplicateConstraint(constraint.id));
         }
-        if constraint.participants.is_empty() || !constraint.tolerance.is_finite() || constraint.tolerance<0.0 {
-            return Err(SceneError::InvalidConstraint(constraint.id));
-        }
+        validate_constraint(&constraint)?;
         for id in &constraint.participants { if !self.nodes.contains_key(id){return Err(SceneError::MissingNode(id.clone()));} }
-        match &constraint.kind {
-            ConstraintKind::Distance{target}|ConstraintKind::AngleRadians{target} if !target.is_finite() || *target<0.0 =>
-                return Err(SceneError::InvalidConstraint(constraint.id)),
-            ConstraintKind::Align{axis} if axis.iter().any(|v|!v.is_finite()) || axis.iter().map(|v|v*v).sum::<f64>()<=f64::EPSILON =>
-                return Err(SceneError::InvalidConstraint(constraint.id)),
-            ConstraintKind::Custom{type_id,parameters} if type_id.trim().is_empty() || parameters.values().any(|v|!v.is_finite()) =>
-                return Err(SceneError::InvalidConstraint(constraint.id)),
-            _=>{}
-        }
         self.constraints.push(constraint);Ok(())
     }
     pub fn validate(&self)->Result<(),SceneError>{
-        for node in self.nodes.values(){
+        for (key,node) in &self.nodes {
+            if key != &node.id || node.id.0.trim().is_empty() {
+                return Err(SceneError::EmptyIdentifier);
+            }
             let t=node.transform; let norm:f64=t.rotation.iter().map(|v|v*v).sum();
             if !t.translation.is_finite()||!t.scale.is_finite()||t.rotation.iter().any(|v|!v.is_finite())||!norm.is_finite()||norm<=f64::EPSILON {
                 return Err(SceneError::InvalidTransform(node.id.clone()));
@@ -166,17 +158,18 @@ impl Scene {
                 }
             }
         }
+        let mut relation_set=BTreeSet::new();
         for r in &self.relations {
+            if r.from == r.to { return Err(SceneError::SelfRelation(r.from.clone())); }
+            if !relation_set.insert(r) { return Err(SceneError::DuplicateRelation); }
             if !self.nodes.contains_key(&r.from){return Err(SceneError::MissingNode(r.from.clone()));}
             if !self.nodes.contains_key(&r.to){return Err(SceneError::MissingNode(r.to.clone()));}
         }
         let mut ids=BTreeSet::new();
-        for c in &self.constraints {
-            if !ids.insert(&c.id){return Err(SceneError::DuplicateConstraint(c.id.clone()));}
-            if c.id.trim().is_empty()||c.participants.is_empty()||!c.tolerance.is_finite()||c.tolerance<0.0 {
-                return Err(SceneError::InvalidConstraint(c.id.clone()));
-            }
-            for id in &c.participants {if !self.nodes.contains_key(id){return Err(SceneError::MissingNode(id.clone()));}}
+        for constraint in &self.constraints {
+            if !ids.insert(&constraint.id){return Err(SceneError::DuplicateConstraint(constraint.id.clone()));}
+            validate_constraint(constraint)?;
+            for id in &constraint.participants {if !self.nodes.contains_key(id){return Err(SceneError::MissingNode(id.clone()));}}
         }
         self.validate_representation_dependencies()
     }
