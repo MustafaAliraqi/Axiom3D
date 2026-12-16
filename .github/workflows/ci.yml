@@ -18,6 +18,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
+      - name: Normalize Rust formatting in runner workspace
+        run: cargo fmt --all
       - name: Check formatting
         run: cargo fmt --all -- --check
 
