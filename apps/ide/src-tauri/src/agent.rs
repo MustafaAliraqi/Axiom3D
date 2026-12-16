@@ -59,7 +59,7 @@ impl ModelProvider for OpenAiCompatibleProvider {
     fn generate(&self, request: &AgentRequest) -> Result<AgentResponse, AgentError> {
         let mut messages = Vec::with_capacity(request.messages.len());
         for message in &request.messages {
-            let value = match message.role {
+            let value = match &message.role {
                 axiom_agent_runtime::MessageRole::System =>
                     json!({"role":"system","content":message.content}),
                 axiom_agent_runtime::MessageRole::User =>
