@@ -64,5 +64,9 @@ For every phase, record actual implementation, exact tests/commands and results,
 
 The core harness is implemented and its Rust CI verifies formatting, workspace tests and Clippy. This does **not** mean a commercial model provider, streaming transport, persistent journal database, user-confirmation UI, sandbox, or real 3D application tool has been integrated. Those require host/provider/adapter work in later phases. Interrupted external side effects are never replayed automatically.
 
+
+- **Phase 3 tests:** 11 focused agent-runtime tests cover registered tool execution, deny-by-default permissions, separate confirmation gates, duplicate tool-call IDs, malformed JSON input, context bounds, cancellation, journal round-trip/interruption handling, duplicate tool registration, malformed tool output, and journal validation.
+- **Phase 3 CI:** Rust CI and the dedicated workspace verification workflow both passed on commit `78532dc046f9634c2433b97e290e96b669969a1a`: formatting, all workspace tests, and Clippy with warnings denied. The dedicated run is [GitHub Actions run 49696070038](https://github.com/MustafaAliraqi/Axiom3D/actions/runs/49696070038).
+
 **Phase 3 — COMPLETE (core harness).** Broad cross-module bug hunting remains reserved for Phase 9. Only implementation blockers are corrected before then.
 
