@@ -9,6 +9,7 @@ members = [
     "crates/axiom-spatial",
     "crates/axiom-verification",
     "crates/axiom-simulation",
+    "crates/axiom-adapter-sdk",
 ]
 
 [workspace.package]
