@@ -1,0 +1,12 @@
+; Axiom3D Godot adapter test project and minimal sample scene.
+config_version=5
+
+[application]
+config/name="Axiom3D Godot Bridge Test"
+run/main_scene="res://main.tscn"
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/axiom3d_bridge/plugin.cfg")
+
+[axiom3d/godot_bridge]
+token="axiom3d-ci-runtime-token"
