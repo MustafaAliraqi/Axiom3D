@@ -87,5 +87,5 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: release-assets/**/*.{msi,exe,dmg,deb,rpm,AppImage}
           fail_on_unmatched_files: true
-          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
           prerelease: ${{ contains(steps.release.outputs.tag, '-') }}
