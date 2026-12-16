@@ -73,15 +73,28 @@ func _handle_line(line: String) -> void:
         _send_error("", "invalid_json", "Expected a JSON object.")
         return
     var request: Dictionary = parser.data
-    var request_id := str(request.get("request_id", ""))
-    if int(request.get("protocol", -1)) != PROTOCOL:
+    var raw_request_id = request.get("request_id", "")
+    if typeof(raw_request_id) != TYPE_STRING or raw_request_id.is_empty() or raw_request_id.length() > 128:
+        _send_error("", "invalid_request_id", "request_id must be a string containing 1..128 characters.")
+        return
+    var request_id: String = raw_request_id
+    if typeof(request.get("protocol", -1)) != TYPE_INT or request.get("protocol") != PROTOCOL:
         _send_error(request_id, "protocol_mismatch", "Unsupported protocol.")
         return
-    if str(request.get("token", "")) != _token:
+    var raw_token = request.get("token", "")
+    if typeof(raw_token) != TYPE_STRING or raw_token != _token:
         _send_error(request_id, "unauthorized", "Bridge token is invalid.")
         return
-    var operation := str(request.get("operation", ""))
-    var args: Dictionary = request.get("args", {})
+    var raw_operation = request.get("operation", "")
+    if typeof(raw_operation) != TYPE_STRING:
+        _send_error(request_id, "invalid_operation", "operation must be a string.")
+        return
+    var operation: String = raw_operation
+    var raw_args = request.get("args", {})
+    if typeof(raw_args) != TYPE_DICTIONARY:
+        _send_error(request_id, "invalid_arguments", "args must be a JSON object.")
+        return
+    var args: Dictionary = raw_args
     var result: Dictionary
     match operation:
         "capabilities":
