@@ -2,6 +2,10 @@ use axiom_scene_model::{NodeId, NodeKind, Scene, SceneNode, Transform, Vec3};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+const MAX_PREVIEW_NODES: usize = 10_000;
+const MAX_NODE_ID_BYTES: usize = 256;
+const MAX_NODE_NAME_BYTES: usize = 256;
+
 fn vec3(value: &Value, field: &str) -> Result<Vec3, String> {
     let values = value.as_array().ok_or_else(|| format!("{field} must be a 3-number array"))?;
     if values.len() != 3 {
@@ -18,13 +22,27 @@ fn vec3(value: &Value, field: &str) -> Result<Vec3, String> {
 }
 
 pub fn validate_preview_scene(value: &Value) -> Result<Value, String> {
-    let schema_version = value.get("schema_version").and_then(Value::as_u64).unwrap_or(1);
+    if !value.is_object() {
+        return Err("preview scene must be a JSON object".into());
+    }
+    let schema_version = match value.get("schema_version") {
+        Some(version) => version.as_u64()
+            .ok_or_else(|| "schema_version must be an unsigned integer".to_owned())?,
+        None => 1,
+    };
     if schema_version != 1 {
         return Err(format!("unsupported preview scene schema version: {schema_version}"));
     }
-    let revision = value.get("revision").and_then(Value::as_u64).unwrap_or(0);
+    let revision = match value.get("revision") {
+        Some(revision) => revision.as_u64()
+            .ok_or_else(|| "revision must be an unsigned integer".to_owned())?,
+        None => 0,
+    };
     let nodes = value.get("nodes").and_then(Value::as_array)
         .ok_or_else(|| "preview scene must contain a nodes array".to_owned())?;
+    if nodes.len() > MAX_PREVIEW_NODES {
+        return Err(format!("preview scene exceeds the {MAX_PREVIEW_NODES} node limit"));
+    }
     let mut model = Scene::default();
     model.schema_version = schema_version as u32;
     model.revision = revision;
@@ -32,10 +50,13 @@ pub fn validate_preview_scene(value: &Value) -> Result<Value, String> {
     for (index, node) in nodes.iter().enumerate() {
         let id = node.get("id").and_then(Value::as_str)
             .ok_or_else(|| format!("nodes[{index}].id must be a string"))?;
+        if id.trim().is_empty() || id.len() > MAX_NODE_ID_BYTES || id.chars().any(char::is_control) {
+            return Err(format!("nodes[{index}].id must contain 1..{MAX_NODE_ID_BYTES} non-control bytes"));
+        }
         let name = node.get("name").and_then(Value::as_str)
             .ok_or_else(|| format!("nodes[{index}].name must be a string"))?;
-        if name.trim().is_empty() {
-            return Err(format!("nodes[{index}].name cannot be empty"));
+        if name.trim().is_empty() || name.len() > MAX_NODE_NAME_BYTES || name.chars().any(char::is_control) {
+            return Err(format!("nodes[{index}].name must contain 1..{MAX_NODE_NAME_BYTES} non-control bytes"));
         }
         let kind = node.get("kind").and_then(Value::as_str).unwrap_or_default();
         if !matches!(kind, "cube" | "sphere" | "plane") {
@@ -133,4 +154,24 @@ mod tests {
         zero_rotation["transform"]["rotation"] = json!([0.0,0.0,0.0,0.0]);
         assert!(validate_preview_scene(&scene(json!([zero_rotation]))).unwrap_err().contains("InvalidTransform"));
     }
+    #[test]
+    fn rejects_malformed_version_metadata_and_unbounded_preview_scenes() {
+        let mut wrong_version_type = scene(json!([node("cube-1")]));
+        wrong_version_type["schema_version"] = json!("1");
+        assert!(validate_preview_scene(&wrong_version_type).unwrap_err().contains("schema_version"));
+
+        let mut wrong_revision_type = scene(json!([node("cube-1")]));
+        wrong_revision_type["revision"] = json!(-1);
+        assert!(validate_preview_scene(&wrong_revision_type).unwrap_err().contains("revision"));
+
+        let too_many_nodes = Value::Array((0..=MAX_PREVIEW_NODES)
+            .map(|index| node(&format!("node-{index}"))).collect());
+        assert!(validate_preview_scene(&scene(too_many_nodes)).unwrap_err().contains("node limit"));
+
+        let mut long_name = node("cube-1");
+        long_name["name"] = Value::String("x".repeat(MAX_NODE_NAME_BYTES + 1));
+        assert!(validate_preview_scene(&scene(json!([long_name]))).unwrap_err().contains("name"));
+    }
+
+
 }
