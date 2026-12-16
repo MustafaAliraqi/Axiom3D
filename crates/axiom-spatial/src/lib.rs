@@ -22,7 +22,7 @@ impl FrameGraph {
         if !self.frames.contains_key(&parent){return Err(SpatialError::MissingFrame(parent));}
         validate_matrix(matrix)?;
         if id==parent{return Err(SpatialError::FrameCycle);}
-        self.frames.insert(id.clone(),Frame{id,parent:Some(parent),local_to_parent:matrix});
+        self.frames.insert(id.clone(),Frame{id:id.clone(),parent:Some(parent),local_to_parent:matrix});
         if self.to_root_matrix(&id).is_err(){self.frames.remove(&id);return Err(SpatialError::FrameCycle);}
         Ok(())
     }
