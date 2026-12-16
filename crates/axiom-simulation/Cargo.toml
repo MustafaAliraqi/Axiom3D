@@ -1,0 +1,11 @@
+[package]
+name = "axiom-simulation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rapier3d = "0.22"
+
+[lints]
+workspace = true
