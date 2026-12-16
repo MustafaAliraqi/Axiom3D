@@ -394,7 +394,7 @@ mod tests {
                             "type":"function",
                             "function":{
                                 "name":"scene.add_primitive",
-                                "arguments":"{\\"name\\":\\"Block\\",\\"kind\\":\\"cube\\"}"
+                                "arguments": r#"{"name":"Block","kind":"cube"}"#
                             }
                         }]
                     },
