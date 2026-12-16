@@ -46,8 +46,8 @@ Deliver reproducible geometric, numerical, and visual reports; a solver integrat
 ### Phase 8 — First release
 Deliver a versioned adapter SDK, one additional integration selected from actual demand, packaging, examples, migration policy, and release pipeline.
 
-### Phase 9 — Final stabilization
-Perform systematic bug hunting and correction across serialization, geometry, agents, adapters, UI, security, performance, and recovery. This is the planned comprehensive correction phase.
+### Phase 9 — Final stabilization, gap closure and release
+Perform systematic bug hunting and correction across serialization, geometry, agents, adapters, UI, security, performance, and recovery. Revisit every earlier phase as if gaps may remain: identify missing behavior, implement justified gaps, add regression tests, re-review the complete result, verify all target builds, and publish the first appropriately labeled prerelease only after the acceptance checks pass.
 
 ## Progress reporting
 For every phase, record actual implementation, exact tests/commands and results, limitations, and remaining work. A stub, folder, or interface alone never satisfies an exit criterion.
@@ -91,7 +91,7 @@ The Blender runtime round-trip is verified on the current main history: workflow
 
 At the same main commit, Rust CI run [49701096725](https://github.com/MustafaAliraqi/Axiom3D/actions/runs/49701096725) and dedicated workspace verification run [49701096592](https://github.com/MustafaAliraqi/Axiom3D/actions/runs/49701096592) completed successfully.
 
-**Phase 9 has not started.** The remaining Phase 6/8 integrations and first release must be completed before the comprehensive audit.
+**Historical status note:** this earlier checkpoint is superseded. Phase 9 is now active and includes the remaining integration-gap review, cross-platform validation and release preparation.
 
 
 Godot runtime evidence: [Godot 4 Runtime Verification run 49705005816](https://github.com/MustafaAliraqi/Axiom3D/actions/runs/49705005816) passed on commit 81228645767210595e3bcaabb7215a7515d8ae9e.
