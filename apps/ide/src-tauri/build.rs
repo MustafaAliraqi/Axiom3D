@@ -23,6 +23,7 @@ fn decode_base64(input: &str) -> Vec<u8> {
         if bits >= 8 {
             bits -= 8;
             output.push((accumulator >> bits) as u8);
+            accumulator &= (1u32 << bits) - 1;
         }
     }
     output
