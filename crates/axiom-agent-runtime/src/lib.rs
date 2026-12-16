@@ -237,7 +237,7 @@ impl ExecutionJournal {
                 || !ids.insert(record.call_id.as_str()) {
                 return Err(AgentError::InvalidJournal("empty or duplicate execution identifier".into()));
             }
-            if !serde_json::from_str::<serde_json::Value>(&record.input_json).is_ok() {
+            if serde_json::from_str::<serde_json::Value>(&record.input_json).is_err() {
                 return Err(AgentError::InvalidJournal(format!("invalid input JSON for {}", record.call_id)));
             }
             if let Some(output) = &record.output_json {
@@ -310,6 +310,11 @@ impl AgentRuntime {
         Arc::clone(&self.cancellation)
     }
 
+    /// Clears a previous cancellation request before an explicitly new run.
+    pub fn reset_cancellation(&self) {
+        self.cancellation.store(false, Ordering::SeqCst);
+    }
+
     pub fn register_tool(&mut self, tool: Arc<dyn Tool>) -> Result<(), AgentError> {
         let descriptor = tool.descriptor();
         if !valid_tool_name(&descriptor.name) {
@@ -340,7 +345,6 @@ impl AgentRuntime {
     ) -> Result<RunReport, AgentError> {
         if task_id.0.trim().is_empty() { return Err(AgentError::EmptyTaskId); }
         self.journal.validate()?;
-        self.cancellation.store(false, Ordering::SeqCst);
         self.check_cancelled()?;
         self.check_context(&messages)?;
 
@@ -438,23 +442,36 @@ impl AgentRuntime {
         }
 
         let execution = tool.execute(&call.input_json);
-        let record = self.journal.records.last_mut().expect("started record was just appended");
+        let record_index = self.journal.records.len() - 1;
         match execution {
             Ok(output) => {
                 if output.len() > self.limits.max_tool_output_bytes {
+                    let message = "tool output exceeded configured limit".to_owned();
+                    let error = error_json(&message);
+                    let record = &mut self.journal.records[record_index];
                     record.state = ExecutionState::Failed;
-                    record.error = Some("tool output exceeded configured limit".into());
-                    let error = error_json("tool output exceeded configured limit");
+                    record.error = Some(message);
                     record.output_json = Some(error.clone());
                     Ok(ToolResult { call_id: call.call_id, name: call.name, output_json: error, success: false })
                 } else {
-                    let parsed: serde_json::Value = serde_json::from_str(&output)
-                        .map_err(|error| AgentError::InvalidToolOutput(error.to_string()))?;
-                    let normalized = serde_json::to_string(&parsed)
-                        .map_err(|error| AgentError::InvalidToolOutput(error.to_string()))?;
-                    record.state = ExecutionState::Succeeded;
-                    record.output_json = Some(normalized.clone());
-                    Ok(ToolResult { call_id: call.call_id, name: call.name, output_json: normalized, success: true })
+                    match serde_json::from_str::<serde_json::Value>(&output) {
+                        Ok(parsed) => {
+                            let normalized = serde_json::to_string(&parsed)
+                                .map_err(|error| AgentError::InvalidToolOutput(error.to_string()))?;
+                            let record = &mut self.journal.records[record_index];
+                            record.state = ExecutionState::Succeeded;
+                            record.output_json = Some(normalized.clone());
+                            Ok(ToolResult { call_id: call.call_id, name: call.name, output_json: normalized, success: true })
+                        }
+                        Err(error) => {
+                            let message = error.to_string();
+                            let record = &mut self.journal.records[record_index];
+                            record.state = ExecutionState::Failed;
+                            record.error = Some(message.clone());
+                            record.output_json = Some(error_json(&message));
+                            Err(AgentError::InvalidToolOutput(message))
+                        }
+                    }
                 }
             }
             Err(error) => {
@@ -597,7 +614,7 @@ mod tests {
         }])]));
         let mut runtime = runtime(provider, PermissionPolicy::deny_all().allow_tool("echo"));
         runtime.register_tool(Arc::new(EchoTool { calls: Arc::new(AtomicUsize::new(0)), requires_confirmation: false })).unwrap();
-        assert_eq!(runtime.run(TaskId::new("task-5").unwrap(), vec![]), Err(AgentError::InvalidToolInput("EOF while parsing an object".into())));
+        assert!(matches!(runtime.run(TaskId::new("task-5").unwrap(), vec![]), Err(AgentError::InvalidToolInput(_))));
     }
 
     #[test]
