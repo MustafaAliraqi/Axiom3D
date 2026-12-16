@@ -31,6 +31,8 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: blender --background --factory-startup --python tests/blender_round_trip.py
+      - name: Verify persistent Blender JSONL stdio host session
+        run: python tests/blender_stdio_round_trip.py
       - name: Archive Blender round-trip artifacts
         uses: actions/upload-artifact@v4
         with:
