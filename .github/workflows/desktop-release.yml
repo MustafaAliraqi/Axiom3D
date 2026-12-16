@@ -48,7 +48,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install frontend and Tauri CLI dependencies
         working-directory: apps/ide
-        run: npm install
+        run: npm ci
       - name: Audit frontend dependencies
         working-directory: apps/ide
         run: npm audit --audit-level=moderate
