@@ -157,7 +157,7 @@ func _create_mesh(args: Dictionary) -> Dictionary:
         if not face is Array or face.size() != 3:
             return {"_error":"triangles_only","_message":"Only triangle faces are supported by this operation."}
         for index in face:
-            if typeof(index) not in [TYPE_INT, TYPE_FLOAT]:
+            if typeof(index) != TYPE_INT and typeof(index) != TYPE_FLOAT:
                 return {"_error":"invalid_index"}
             var numeric_index := float(index)
             if not is_finite(numeric_index) or numeric_index < 0.0 or numeric_index >= float(points.size()) or floor(numeric_index) != numeric_index:
