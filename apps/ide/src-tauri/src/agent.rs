@@ -326,3 +326,132 @@ pub async fn agent_chat(prompt: String, scene: Value) -> Result<Value, String> {
         .await
         .map_err(|error| format!("Agent worker failed: {error}"))?
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axiom_agent_runtime::{AgentMessage, TaskId, ToolCall};
+    use std::{
+        io::{BufRead, Read, Write},
+        net::{TcpListener, TcpStream},
+        thread,
+    };
+
+    fn receive_request(stream: &mut TcpStream) -> Value {
+        let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+        let mut content_length = 0usize;
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            if line == "\r\n" || line.is_empty() { break; }
+            if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                content_length = value.trim().parse().unwrap();
+            }
+        }
+        let mut body = vec![0u8; content_length];
+        reader.read_exact(&mut body).unwrap();
+        serde_json::from_slice(&body).unwrap()
+    }
+
+    fn respond(stream: &mut TcpStream, payload: Value) {
+        let body = serde_json::to_vec(&payload).unwrap();
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        ).unwrap();
+        stream.write_all(&body).unwrap();
+        stream.flush().unwrap();
+    }
+
+    #[test]
+    fn openai_compatible_provider_round_trips_tool_calls_and_tool_results() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut first, _) = listener.accept().unwrap();
+            let first_body = receive_request(&mut first);
+            assert_eq!(first_body["model"], "mock-model");
+            assert_eq!(first_body["tools"][0]["function"]["name"], "scene.add_primitive");
+            respond(&mut first, json!({
+                "choices":[{
+                    "message":{
+                        "role":"assistant",
+                        "content":null,
+                        "tool_calls":[{
+                            "id":"call-1",
+                            "type":"function",
+                            "function":{
+                                "name":"scene.add_primitive",
+                                "arguments":"{\\"name\\":\\"Block\\",\\"kind\\":\\"cube\\"}"
+                            }
+                        }]
+                    },
+                    "finish_reason":"tool_calls"
+                }]
+            }));
+
+            let (mut second, _) = listener.accept().unwrap();
+            let second_body = receive_request(&mut second);
+            assert_eq!(second_body["messages"][1]["tool_calls"][0]["id"], "call-1");
+            assert_eq!(second_body["messages"][2]["role"], "tool");
+            assert_eq!(second_body["messages"][2]["tool_call_id"], "call-1");
+            respond(&mut second, json!({
+                "choices":[{"message":{"role":"assistant","content":"Added Block."},"finish_reason":"stop"}]
+            }));
+            (first_body, second_body)
+        });
+
+        let provider = OpenAiCompatibleProvider {
+            client: Client::builder().timeout(Duration::from_secs(10)).build().unwrap(),
+            base_url: format!("http://{address}/v1"),
+            api_key: "local".into(),
+            model: "mock-model".into(),
+        };
+        let descriptor = ToolDescriptor {
+            name: "scene.add_primitive".into(),
+            description: "Add a preview primitive.".into(),
+            input_contract: r#"{"type":"object","properties":{"name":{"type":"string"},"kind":{"type":"string"}},"required":["name","kind"]}"#.into(),
+            requires_confirmation: false,
+        };
+        let first_request = AgentRequest {
+            task_id: TaskId("provider-test".into()),
+            messages: vec![AgentMessage::user("Add a cube named Block.")],
+            tools: vec![descriptor.clone()],
+            turn_index: 0,
+        };
+        let first_response = provider.generate(&first_request).unwrap();
+        assert_eq!(first_response.tool_calls.len(), 1);
+        assert_eq!(first_response.tool_calls[0].call_id, "call-1");
+
+        let second_request = AgentRequest {
+            task_id: TaskId("provider-test".into()),
+            messages: vec![
+                AgentMessage::user("Add a cube named Block."),
+                AgentMessage {
+                    role: axiom_agent_runtime::MessageRole::Assistant,
+                    content: String::new(),
+                    tool_call_id: None,
+                    tool_name: None,
+                    tool_calls: first_response.tool_calls.clone(),
+                },
+                AgentMessage {
+                    role: axiom_agent_runtime::MessageRole::Tool,
+                    content: r#"{"created":{"id":"node-1"}}"#.into(),
+                    tool_call_id: Some("call-1".into()),
+                    tool_name: Some("scene.add_primitive".into()),
+                    tool_calls: Vec::new(),
+                },
+            ],
+            tools: vec![descriptor],
+            turn_index: 1,
+        };
+        let second_response = provider.generate(&second_request).unwrap();
+        assert_eq!(second_response.message, "Added Block.");
+        assert!(second_response.tool_calls.is_empty());
+        assert_eq!(second_response.finish_reason, FinishReason::Completed);
+        let (first_body, second_body) = server.join().unwrap();
+        assert_eq!(first_body["messages"][0]["content"], "Add a cube named Block.");
+        assert_eq!(second_body["messages"][2]["content"], r#"{"created":{"id":"node-1"}}"#);
+    }
+}
