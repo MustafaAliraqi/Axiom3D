@@ -55,17 +55,14 @@ For every phase, record actual implementation, exact tests/commands and results,
 
 ## Live implementation status — 2026-12-16
 
-- **Phase 0:** documentation baseline and Rust CI workflow have been committed.
-- **Phase 1:** initial Rust workspace, scene identity/model types, representation metadata, basic scene validation, geometry contracts, revision-checked scene transactions, and provider-neutral agent interfaces have been committed.
-- **Phase 1 implementation:** project manifest with path validation and JSON round-trip; scene JSON serialization/load/save; typed constraints; representation dependency validation (missing edges and cycles); transitive stale invalidation; relative asset-path traversal checks; revision-checked transactions including constraint changes; and focused tests for these paths.
-- **CI:** the first run reached the formatting check and failed there; tests and Clippy were skipped by the original sequential workflow. The workflow has since been split into independent formatting, test, and Clippy jobs. A run for the revised workflow is not yet visible, so no test or lint result is claimed.
+- **Phase 0 — COMPLETE:** product baseline, architecture boundaries, repository conventions, MIT license, and Rust CI.
+- **Phase 1 — COMPLETE:** project manifest and scene persistence; stable node identity; semantic nodes, transforms, relations and typed constraints; representation registry and dependency validation; transitive invalidation; revision-checked transactions; path validation. Dedicated workspace verification passed.
+- **Phase 2 — COMPLETE:** geometry-neutral tolerance/conversion contracts; explicit conversion provenance; points, vectors, units, coordinate-frame IDs, affine transforms, AABBs, rays, triangles, indexed triangle meshes, mesh operations, topology diagnostics and structured validation. Rust CI and dedicated verification passed on commit `3ca1fa7e8dd265319d03e38a2d28d45d3164103a`.
+- **Phase 3 — IMPLEMENTED:** provider-neutral request/response protocol; provider trait; registered deterministic tools; explicit deny-by-default allow-list and separate confirmation grants; bounded turn/tool/context/output limits; cancellation; JSON-validated structured tool I/O; duplicate call protection; execution journal export/import and interrupted-call marking; deterministic fake-provider tests. See [Agent Harness contract](docs/agent-harness.md).
 
-**Phase 1 — COMPLETE.** The dedicated GitHub Actions verification run on commit `9d22078d66973d7f47e4cedcc5e5996d49739af6` completed successfully: formatting, `cargo test --workspace --all-targets`, and `cargo clippy --workspace --all-targets -- -D warnings` all passed. The formatter normalizes files in the CI runner before checking them; this does not commit formatting changes back to the repository.
+### Phase 3 exit boundary
 
+The core harness is implemented and its Rust CI verifies formatting, workspace tests and Clippy. This does **not** mean a commercial model provider, streaming transport, persistent journal database, user-confirmation UI, sandbox, or real 3D application tool has been integrated. Those require host/provider/adapter work in later phases. Interrupted external side effects are never replayed automatically.
 
-- **Phase 2 implementation:** geometry-neutral tolerance and conversion contracts; explicit conversion provenance (representation kinds, approximation class, topology/parameter preservation declarations, revisions, frames, units, tool and information-loss notes); vector/point primitives; linear-unit conversion; coordinate-frame IDs; affine transform validation; AABBs; rays; triangles; indexed triangle meshes; mesh merge/transform/bounds/area/signed-volume operations; topology diagnostics; and structured validation reports.
-- **Phase 2 validation boundary:** the mesh validator reports index errors, non-finite vertices, degenerate faces, boundary edges, non-manifold edges, and inconsistent adjacent winding. Boundary/winding findings are warnings because open surfaces can be intentional. Self-intersection detection, full solid validity, and non-mesh geometry kernels are not claimed.
-- **Phase 2 tests:** 13 focused geometry tests cover tolerance rejection, units, AABB, affine transforms/singular matrices, mesh topology, signed volume, winding under reflection, index validation, merge offsets, conversion provenance, and degenerate faces.
-- **Phase 2 CI:** Rust CI and the dedicated workspace verification workflow both passed on commit `2ced107209ef9a9bdf0183b3b15fd9b225479f47`: formatting, all workspace tests, and Clippy with warnings denied.
- 
-**Phase 2 — COMPLETE.** The first broad implementation of the geometry contracts and triangle-mesh path is committed. Comprehensive cross-module bug hunting remains reserved for Phase 9.
+**Phase 3 — COMPLETE (core harness).** Broad cross-module bug hunting remains reserved for Phase 9. Only implementation blockers are corrected before then.
+
