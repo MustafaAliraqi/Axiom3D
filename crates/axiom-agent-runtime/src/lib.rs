@@ -40,15 +40,17 @@ pub struct AgentMessage {
     pub content: String,
     pub tool_call_id: Option<String>,
     pub tool_name: Option<String>,
+    #[serde(default)]
+    pub tool_calls: Vec<ToolCall>,
 }
 
 impl AgentMessage {
     pub fn user(content: impl Into<String>) -> Self {
-        Self { role: MessageRole::User, content: content.into(), tool_call_id: None, tool_name: None }
+        Self { role: MessageRole::User, content: content.into(), tool_call_id: None, tool_name: None, tool_calls: Vec::new() }
     }
 
     pub fn system(content: impl Into<String>) -> Self {
-        Self { role: MessageRole::System, content: content.into(), tool_call_id: None, tool_name: None }
+        Self { role: MessageRole::System, content: content.into(), tool_call_id: None, tool_name: None, tool_calls: Vec::new() }
     }
 }
 
@@ -369,6 +371,7 @@ impl AgentRuntime {
                 content: response.message.clone(),
                 tool_call_id: None,
                 tool_name: None,
+                tool_calls: response.tool_calls.clone(),
             });
             self.check_context(&messages)?;
 
@@ -399,6 +402,7 @@ impl AgentRuntime {
                     content: result.output_json,
                     tool_call_id: Some(result.call_id),
                     tool_name: Some(result.name),
+                    tool_calls: Vec::new(),
                 });
                 self.check_context(&messages)?;
             }
@@ -491,6 +495,7 @@ impl AgentRuntime {
             message.content.len()
                 + message.tool_call_id.as_ref().map_or(0, String::len)
                 + message.tool_name.as_ref().map_or(0, String::len)
+                + message.tool_calls.iter().map(|call| call.call_id.len() + call.name.len() + call.input_json.len()).sum::<usize>()
         }).sum::<usize>();
         if bytes > self.limits.max_context_bytes { return Err(AgentError::ContextLimitExceeded); }
         Ok(())
