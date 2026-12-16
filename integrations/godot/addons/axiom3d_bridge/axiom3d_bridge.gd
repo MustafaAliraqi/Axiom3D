@@ -157,15 +157,20 @@ func _create_mesh(args: Dictionary) -> Dictionary:
         if not face is Array or face.size() != 3:
             return {"_error":"triangles_only","_message":"Only triangle faces are supported by this operation."}
         for index in face:
-            if typeof(index) != TYPE_INT or index < 0 or index >= points.size():
+            if typeof(index) not in [TYPE_INT, TYPE_FLOAT]:
                 return {"_error":"invalid_index"}
-            indices.append(index)
+            var numeric_index := float(index)
+            if not is_finite(numeric_index) or numeric_index < 0.0 or numeric_index >= float(points.size()) or floor(numeric_index) != numeric_index:
+                return {"_error":"invalid_index"}
+            indices.append(int(numeric_index))
     var arrays := []
     arrays.resize(Mesh.ARRAY_MAX)
     arrays[Mesh.ARRAY_VERTEX] = points
     arrays[Mesh.ARRAY_INDEX] = indices
     var mesh := ArrayMesh.new()
-    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    var mesh_error := mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    if mesh_error != OK:
+        return {"_error":"mesh_creation_failed","_message":"ArrayMesh rejected the supplied triangle data with %d." % mesh_error}
     var instance := MeshInstance3D.new()
     instance.name = name
     instance.mesh = mesh
