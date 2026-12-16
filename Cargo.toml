@@ -11,7 +11,6 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/MustafaAliraqi/Axiom3D"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
