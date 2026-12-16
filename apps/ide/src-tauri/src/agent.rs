@@ -293,6 +293,7 @@ fn run_agent(prompt: String, scene: Value) -> Result<Value, String> {
     if prompt.trim().is_empty() {
         return Err("Enter a task for the agent.".into());
     }
+    crate::scene_validation::validate_preview_scene(&scene)?;
     let provider = OpenAiCompatibleProvider::from_environment()?;
     let scene_state = Arc::new(Mutex::new(scene));
     let mut runtime = AgentRuntime::new(
