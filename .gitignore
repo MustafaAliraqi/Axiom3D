@@ -8,3 +8,8 @@
 *.blend1
 *.blend~
 *.tmp
+
+# Nested desktop/frontend build outputs
+**/target
+**/node_modules
+apps/ide/dist
