@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
+mod scene_validation;
 
 use axiom_blender_adapter::{BridgeRequest, BridgeResponse, BlenderOperation, MAX_LINE_BYTES};
 use std::{
@@ -49,6 +50,7 @@ fn project_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
 
 #[tauri::command]
 fn save_scene(app: AppHandle, name: String, scene: serde_json::Value) -> Result<String, String> {
+    scene_validation::validate_preview_scene(&scene)?;
     let target = project_path(&app, &name)?;
     let bytes = serde_json::to_vec_pretty(&scene).map_err(|e| e.to_string())?;
     let temporary = target.with_extension("axiom.json.tmp");
@@ -64,7 +66,9 @@ fn save_scene(app: AppHandle, name: String, scene: serde_json::Value) -> Result<
 fn load_scene(app: AppHandle, name: String) -> Result<serde_json::Value, String> {
     let target = project_path(&app, &name)?;
     let bytes = fs::read(target).map_err(|e| e.to_string())?;
-    serde_json::from_slice(&bytes).map_err(|e| e.to_string())
+    let scene: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    scene_validation::validate_preview_scene(&scene)?;
+    Ok(scene)
 }
 
 fn blender_paths(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
@@ -208,6 +212,11 @@ fn blender_request(
 }
 
 #[tauri::command]
+fn validate_scene(scene: serde_json::Value) -> Result<serde_json::Value, String> {
+    scene_validation::validate_preview_scene(&scene)
+}
+
+#[tauri::command]
 fn blender_disconnect(state: State<'_, BlenderSessionState>) -> Result<(), String> {
     let mut guard = state.0.lock().map_err(|_| "Blender session lock is poisoned.")?;
     *guard = None;
@@ -220,6 +229,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             save_scene,
             load_scene,
+            validate_scene,
             blender_connect,
             blender_request,
             blender_disconnect,
