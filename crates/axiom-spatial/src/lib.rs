@@ -110,13 +110,23 @@ pub fn evaluate_constraints(scene:&Scene,ctx:&SpatialContext)->ConstraintReport{
     for c in scene.constraints.iter().filter(|c|c.enabled){
         let ids=&c.participants;
         let result=match &c.kind{
-            ConstraintKind::Distance{target} if ids.len()==2=>measure(c.id.clone(),(norm(sub(ctx.node_position(scene,&ids[0]).unwrap_or(Vec3::ZERO),ctx.node_position(scene,&ids[1]).unwrap_or(Vec3::ZERO)))-target).abs(),c.tolerance,"distance residual"),
-            ConstraintKind::Coincident if ids.len()==2=>measure(c.id.clone(),norm(sub(ctx.node_position(scene,&ids[0]).unwrap_or(Vec3::ZERO),ctx.node_position(scene,&ids[1]).unwrap_or(Vec3::ZERO))),c.tolerance,"coincident point residual"),
+            ConstraintKind::Distance{target} if ids.len()==2=>match (ctx.node_position(scene,&ids[0]),ctx.node_position(scene,&ids[1])) {
+                (Ok(a),Ok(b))=>measure(c.id.clone(),(norm(sub(a,b))-target).abs(),c.tolerance,"distance residual"),
+                _=>unsupported(c.id.clone(),c.tolerance,"participant coordinate frame is unavailable")
+            },
+            ConstraintKind::Coincident if ids.len()==2=>match (ctx.node_position(scene,&ids[0]),ctx.node_position(scene,&ids[1])) {
+                (Ok(a),Ok(b))=>measure(c.id.clone(),norm(sub(a,b)),c.tolerance,"coincident point residual"),
+                _=>unsupported(c.id.clone(),c.tolerance,"participant coordinate frame is unavailable")
+            },
             ConstraintKind::AngleRadians{target} if ids.len()==3=>{
-                let a=sub(ctx.node_position(scene,&ids[0]).unwrap_or(Vec3::ZERO),ctx.node_position(scene,&ids[1]).unwrap_or(Vec3::ZERO));
-                let b=sub(ctx.node_position(scene,&ids[2]).unwrap_or(Vec3::ZERO),ctx.node_position(scene,&ids[1]).unwrap_or(Vec3::ZERO));
-                let angle=match(unit(a),unit(b)){(Some(a),Some(b))=>dot(a,b).clamp(-1.,1.).acos(),_=>f64::NAN};
-                measure(c.id.clone(),(angle-target).abs(),c.tolerance,"angle residual in radians")
+                let points=(ctx.node_position(scene,&ids[0]),ctx.node_position(scene,&ids[1]),ctx.node_position(scene,&ids[2]));
+                match points {
+                    (Ok(a),Ok(origin),Ok(b))=>match (unit(sub(a,origin)),unit(sub(b,origin))) {
+                        (Some(a),Some(b))=>measure(c.id.clone(),(dot(a,b).clamp(-1.,1.).acos()-target).abs(),c.tolerance,"angle residual in radians"),
+                        _=>unsupported(c.id.clone(),c.tolerance,"angle has a zero-length arm")
+                    },
+                    _=>unsupported(c.id.clone(),c.tolerance,"participant coordinate frame is unavailable")
+                }
             }
             ConstraintKind::Parallel if ids.len()==2=>axis_measure(c.id.clone(),ctx.node_axis(scene,&ids[0]),ctx.node_axis(scene,&ids[1]),true,c.tolerance),
             ConstraintKind::Perpendicular if ids.len()==2=>axis_measure(c.id.clone(),ctx.node_axis(scene,&ids[0]),ctx.node_axis(scene,&ids[1]),false,c.tolerance),
