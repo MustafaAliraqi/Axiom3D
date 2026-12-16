@@ -25,9 +25,15 @@ def read_response(sock):
     return json.loads(data.decode("utf-8"))
 
 
-def request(sock, payload, fragmented=False):
+def request(sock, payload, fragmented=False, split_utf8=False):
     encoded = (json.dumps(payload) + "\n").encode("utf-8")
-    if fragmented:
+    if split_utf8:
+        first_non_ascii = next(index for index, byte in enumerate(encoded) if byte >= 0x80)
+        split = first_non_ascii + 1
+        sock.sendall(encoded[:split])
+        time.sleep(0.05)
+        sock.sendall(encoded[split:])
+    elif fragmented:
         split = max(1, len(encoded) // 2)
         sock.sendall(encoded[:split])
         time.sleep(0.05)
@@ -117,19 +123,20 @@ def main():
                 "protocol": 1, "request_id": "ci-mesh", "token": TOKEN,
                 "operation": "mesh.create_triangles",
                 "args": {
-                    "name": "AxiomBridgeTriangle",
+                    "name": "مكعب Axiom",
                     "vertices": [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
                     "faces": [[0, 1, 2]],
                 },
-            })
+            }, split_utf8=True)
             assert created["ok"] is True, created
+            assert created["result"]["name"] == "مكعب Axiom", created
             assert created["result"]["triangles"] == 1, created
             snapshot_after_mesh = request(sock, {
                 "protocol": 1, "request_id": "ci-snapshot-mesh", "token": TOKEN,
                 "operation": "scene.snapshot", "args": {},
             })
             assert snapshot_after_mesh["ok"] is True, snapshot_after_mesh
-            assert any(item["name"] == "AxiomBridgeTriangle" for item in snapshot_after_mesh["result"]["objects"]), snapshot_after_mesh
+            assert any(item["name"] == "مكعب Axiom" for item in snapshot_after_mesh["result"]["objects"]), snapshot_after_mesh
 
             saved = request(sock, {
                 "protocol": 1, "request_id": "ci-save", "token": TOKEN,
@@ -140,7 +147,7 @@ def main():
             assert os.path.isfile(saved_path), saved_path
             with open(saved_path, "r", encoding="utf-8") as saved_scene:
                 saved_text = saved_scene.read()
-            assert "AxiomBridgeTriangle" in saved_text, "saved scene did not contain the created mesh"
+            assert "مكعب Axiom" in saved_text, "saved scene did not contain the created mesh"
 
             unauthorized = request(sock, {
                 "protocol": 1, "request_id": "ci-unauthorized", "token": "wrong",
