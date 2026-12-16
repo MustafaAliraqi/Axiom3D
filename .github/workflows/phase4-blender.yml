@@ -31,3 +31,9 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: blender --background --factory-startup --python tests/blender_round_trip.py
+      - name: Archive Blender round-trip artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Axiom3D-Blender-roundtrip
+          path: artifacts/blender/**
+          if-no-files-found: error
