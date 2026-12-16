@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://axiom3d.dev/schemas/scene-v1.json",
+  "title": "Axiom3D Scene",
+  "type": "object",
+  "required": ["schema_version", "revision", "nodes", "relations"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "revision": { "type": "integer", "minimum": 0 },
+    "nodes": { "type": "array", "items": {
+      "type": "object",
+      "required": ["id", "name", "kind", "transform", "representations"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "kind": { "type": "string", "minLength": 1 },
+        "transform": { "type": "object", "required": ["translation", "rotation", "scale"],
+          "properties": {
+            "translation": { "$ref": "#/$defs/vec3" },
+            "rotation": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+            "scale": { "$ref": "#/$defs/vec3" }
+          }, "additionalProperties": false },
+        "representations": { "type": "array", "items": { "type": "object" } }
+      }, "additionalProperties": false
+    }},
+    "relations": { "type": "array", "items": { "type": "object" } }
+  },
+  "$defs": { "vec3": { "type": "object", "required": ["x", "y", "z"],
+    "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" } },
+    "additionalProperties": false } },
+  "additionalProperties": false
+}
