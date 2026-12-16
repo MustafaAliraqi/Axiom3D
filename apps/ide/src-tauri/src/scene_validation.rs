@@ -21,7 +21,7 @@ fn vec3(value: &Value, field: &str) -> Result<Vec3, String> {
     Ok(Vec3 { x: number(0)?, y: number(1)?, z: number(2)? })
 }
 
-pub fn validate_preview_scene(value: &Value) -> Result<Value, String> {
+pub fn build_preview_scene(value: &Value) -> Result<Scene, String> {
     if !value.is_object() {
         return Err("preview scene must be a JSON object".into());
     }
@@ -104,6 +104,11 @@ pub fn validate_preview_scene(value: &Value) -> Result<Value, String> {
         model.insert_node(scene_node).map_err(|error| format!("nodes[{index}]: {error:?}"))?;
     }
     model.validate().map_err(|error| format!("scene model validation failed: {error:?}"))?;
+    Ok(model)
+}
+
+pub fn validate_preview_scene(value: &Value) -> Result<Value, String> {
+    let model = build_preview_scene(value)?;
     Ok(json!({
         "valid":true,
         "schema_version":model.schema_version,
