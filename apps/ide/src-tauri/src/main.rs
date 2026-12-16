@@ -36,6 +36,19 @@ impl Drop for BlenderSession {
 #[derive(Default)]
 struct BlenderSessionState(Mutex<Option<BlenderSession>>);
 
+fn safe_project_target(root: &std::path::Path, name: &str) -> Result<PathBuf, String> {
+    let target = root.join(name);
+    let canonical_root = fs::canonicalize(root).map_err(|error| error.to_string())?;
+    match fs::canonicalize(&target) {
+        Ok(canonical_target) if !canonical_target.starts_with(&canonical_root) => {
+            Err("Project path resolves outside the projects directory.".into())
+        }
+        Ok(_) => Ok(target),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(target),
+        Err(error) => Err(format!("Could not validate project path: {error}")),
+    }
+}
+
 fn project_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
     let path = std::path::Path::new(name);
     let valid = path.components().count() == 1
@@ -47,7 +60,7 @@ fn project_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
     }
     let root = app.path().app_data_dir().map_err(|e| e.to_string())?.join("projects");
     fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-    Ok(root.join(name))
+    safe_project_target(&root, name)
 }
 
 #[tauri::command]
@@ -284,4 +297,19 @@ mod atomic_save_tests {
         assert_eq!(fs::read(&target).unwrap(), b"known-good");
         fs::remove_dir_all(dir).unwrap();
     }
+    #[cfg(unix)]
+    #[test]
+    fn rejects_project_symlinks_that_escape_the_projects_directory() {
+        use std::os::unix::fs::symlink;
+        let dir = test_dir();
+        let root = dir.join("projects");
+        fs::create_dir_all(&root).unwrap();
+        let outside = dir.join("outside.axiom.json");
+        fs::write(&outside, b"outside").unwrap();
+        symlink(&outside, root.join("linked.axiom.json")).unwrap();
+        assert!(super::safe_project_target(&root, "linked.axiom.json").is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+
 }
