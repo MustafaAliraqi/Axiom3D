@@ -14,7 +14,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager, State};
-use axiom_scene_model::write_file_safely;
+use axiom_scene_model::{write_file_safely, Scene};
+use axiom_transactions::SceneTransaction;
 
 const BLENDER_BRIDGE: &str = include_str!("../../../../integrations/blender/axiom_blender_bridge.py");
 const BLENDER_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -35,6 +36,21 @@ impl Drop for BlenderSession {
 
 #[derive(Default)]
 struct BlenderSessionState(Mutex<Option<BlenderSession>>);
+
+#[derive(Default)]
+struct CanonicalSceneState(Mutex<Scene>);
+
+fn commit_preview_scene(target: &mut Scene, incoming: Scene) -> Result<u64, String> {
+    let mut transaction = SceneTransaction::begin(target);
+    {
+        let working = transaction.scene_mut();
+        working.schema_version = incoming.schema_version;
+        working.nodes = incoming.nodes;
+        working.relations = incoming.relations;
+        working.constraints = incoming.constraints;
+    }
+    transaction.commit(target).map_err(|error| format!("Scene transaction rejected: {error:?}"))
+}
 
 fn safe_project_target(root: &std::path::Path, name: &str) -> Result<PathBuf, String> {
     let target = root.join(name);
@@ -234,6 +250,21 @@ fn validate_scene(scene: serde_json::Value) -> Result<serde_json::Value, String>
 }
 
 #[tauri::command]
+fn commit_scene_transaction(
+    scene: serde_json::Value,
+    state: State<'_, CanonicalSceneState>,
+) -> Result<serde_json::Value, String> {
+    let incoming = scene_validation::build_preview_scene(&scene)?;
+    let mut current = state.0.lock().map_err(|_| "Canonical scene lock is poisoned.")?;
+    let revision = commit_preview_scene(&mut current, incoming)?;
+    Ok(serde_json::json!({
+        "revision": revision,
+        "node_count": current.nodes.len(),
+        "committed": true
+    }))
+}
+
+#[tauri::command]
 fn blender_disconnect(state: State<'_, BlenderSessionState>) -> Result<(), String> {
     let mut guard = state.0.lock().map_err(|_| "Blender session lock is poisoned.")?;
     *guard = None;
@@ -243,10 +274,12 @@ fn blender_disconnect(state: State<'_, BlenderSessionState>) -> Result<(), Strin
 fn main() {
     tauri::Builder::default()
         .manage(BlenderSessionState::default())
+        .manage(CanonicalSceneState::default())
         .invoke_handler(tauri::generate_handler![
             save_scene,
             load_scene,
             validate_scene,
+            commit_scene_transaction,
             blender_connect,
             blender_request,
             blender_disconnect,
@@ -309,6 +342,47 @@ mod atomic_save_tests {
         symlink(&outside, root.join("linked.axiom.json")).unwrap();
         assert!(super::safe_project_target(&root, "linked.axiom.json").is_err());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+
+    #[test]
+    fn preview_edits_commit_through_revision_checked_scene_transactions() {
+        let mut canonical = Scene::default();
+        let first = scene_validation::build_preview_scene(&serde_json::json!({
+            "schema_version": 1,
+            "nodes": [{
+                "id":"cube-1","name":"Cube","kind":"cube",
+                "transform":{"translation":[0.0,0.6,0.0],"scale":[1.0,1.0,1.0]}
+            }]
+        })).unwrap();
+        assert_eq!(commit_preview_scene(&mut canonical, first), Ok(1));
+        assert_eq!(canonical.nodes.len(), 1);
+
+        let second = scene_validation::build_preview_scene(&serde_json::json!({
+            "schema_version": 1,
+            "nodes": [{
+                "id":"cube-1","name":"Cube","kind":"cube",
+                "transform":{"translation":[2.0,0.6,0.0],"scale":[1.0,1.0,1.0]}
+            }]
+        })).unwrap();
+        assert_eq!(commit_preview_scene(&mut canonical, second), Ok(2));
+        assert_eq!(canonical.revision, 2);
+        assert_eq!(canonical.nodes.values().next().unwrap().transform.translation.x, 2.0);
+    }
+
+    #[test]
+    fn invalid_preview_scene_never_advances_canonical_revision() {
+        let mut canonical = Scene::default();
+        let invalid = scene_validation::build_preview_scene(&serde_json::json!({
+            "schema_version": 1,
+            "nodes": [{
+                "id":"bad","name":"Bad","kind":"cube",
+                "transform":{"translation":[0.0,0.0,0.0],"scale":[1.0,0.0,1.0]}
+            }]
+        }));
+        assert!(invalid.is_err());
+        assert_eq!(canonical.revision, 0);
+        assert!(canonical.nodes.is_empty());
     }
 
 
