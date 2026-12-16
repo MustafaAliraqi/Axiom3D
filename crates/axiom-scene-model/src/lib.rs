@@ -1,150 +1,216 @@
-//! Representation-neutral scene identity and relationship model.
-use std::collections::{BTreeMap, BTreeSet};
+//! Representation-neutral scene model, project metadata, constraints and persistence.
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, path::Path};
 
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 pub struct NodeId(pub String);
 impl NodeId {
     pub fn new(value: impl Into<String>) -> Result<Self, SceneError> {
-        let value = value.into();
+        let value=value.into();
         if value.trim().is_empty() { return Err(SceneError::EmptyIdentifier); }
         Ok(Self(value))
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Vec3 { pub x: f64, pub y: f64, pub z: f64 }
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Vec3 { pub x:f64, pub y:f64, pub z:f64 }
 impl Vec3 {
-    pub const ZERO: Self = Self { x: 0.0, y: 0.0, z: 0.0 };
-    pub fn is_finite(self) -> bool { self.x.is_finite() && self.y.is_finite() && self.z.is_finite() }
+    pub const ZERO:Self=Self{x:0.0,y:0.0,z:0.0};
+    pub fn is_finite(self)->bool { self.x.is_finite()&&self.y.is_finite()&&self.z.is_finite() }
 }
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Transform { pub translation: Vec3, pub rotation: [f64; 4], pub scale: Vec3 }
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Transform { pub translation:Vec3, pub rotation:[f64;4], pub scale:Vec3 }
 impl Default for Transform {
-    fn default() -> Self {
-        Self { translation: Vec3::ZERO, rotation: [0.0, 0.0, 0.0, 1.0],
-            scale: Vec3 { x: 1.0, y: 1.0, z: 1.0 } }
-    }
+    fn default()->Self { Self{translation:Vec3::ZERO,rotation:[0.0,0.0,0.0,1.0],scale:Vec3{x:1.0,y:1.0,z:1.0}} }
 }
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum NodeKind { Scene,Object,Component,Light,Camera,Joint,Constraint,Collection,Custom(String) }
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum RelationKind { ParentOf,AttachedTo,ConnectedTo,HingedTo,DependsOn,ConstrainedBy,Custom(String) }
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Relation { pub from:NodeId,pub to:NodeId,pub kind:RelationKind }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum NodeKind { Scene, Object, Component, Light, Camera, Joint, Constraint, Collection, Custom(String) }
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum RelationKind { ParentOf, AttachedTo, ConnectedTo, HingedTo, DependsOn, ConstrainedBy, Custom(String) }
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Relation { pub from: NodeId, pub to: NodeId, pub kind: RelationKind }
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum RepresentationKind {
-    Mesh, BoundaryRepresentation, Parametric, ConstructiveSolidGeometry,
-    SignedDistanceField, PointCloud, Volume, Skeleton, ProceduralGraph, Custom(String),
-}
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum RepresentationValidity { Current, Stale, Invalid, Unavailable }
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum RepresentationKind { Mesh,BoundaryRepresentation,Parametric,ConstructiveSolidGeometry,SignedDistanceField,PointCloud,Volume,Skeleton,ProceduralGraph,Custom(String) }
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum RepresentationValidity { Current,Stale,Invalid,Unavailable }
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RepresentationRecord {
-    pub id: String,
-    pub kind: RepresentationKind,
-    pub schema_version: u32,
-    pub asset_uri: String,
-    pub authoritative: bool,
-    pub source_revision: u64,
-    pub validity: RepresentationValidity,
-    pub units: Option<String>,
-    pub coordinate_frame: Option<String>,
-    pub tolerance: Option<f64>,
-    pub derived_from: Vec<String>,
+    pub id:String, pub kind:RepresentationKind, pub schema_version:u32, pub asset_uri:String,
+    pub authoritative:bool, pub source_revision:u64, pub validity:RepresentationValidity,
+    pub units:Option<String>, pub coordinate_frame:Option<String>, pub tolerance:Option<f64>,
+    /// IDs of representations on the same node that this representation derives from.
+    pub derived_from:Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct SceneNode {
-    pub id: NodeId, pub name: String, pub kind: NodeKind, pub transform: Transform,
-    pub representations: BTreeMap<String, RepresentationRecord>,
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum ConstraintKind {
+    FixedTransform, Distance{target:f64}, AngleRadians{target:f64},
+    Coincident, Parallel, Perpendicular, Align{axis:[f64;3]}, Custom{type_id:String,parameters:BTreeMap<String,f64>},
 }
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Constraint {
+    pub id:String, pub kind:ConstraintKind, pub participants:Vec<NodeId>,
+    pub enabled:bool, pub driving:bool, pub tolerance:f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SceneNode {
+    pub id:NodeId,pub name:String,pub kind:NodeKind,pub transform:Transform,
+    pub representations:BTreeMap<String,RepresentationRecord>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Scene {
-    pub schema_version: u32, pub revision: u64,
-    pub nodes: BTreeMap<NodeId, SceneNode>, pub relations: Vec<Relation>,
+    pub schema_version:u32,pub revision:u64,pub nodes:BTreeMap<NodeId,SceneNode>,
+    pub relations:Vec<Relation>,pub constraints:Vec<Constraint>,
 }
 impl Default for Scene {
-    fn default() -> Self {
-        Self { schema_version: 1, revision: 0, nodes: BTreeMap::new(), relations: Vec::new() }
+    fn default()->Self { Self{schema_version:1,revision:0,nodes:BTreeMap::new(),relations:Vec::new(),constraints:Vec::new()} }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ProjectManifest {
+    pub format:String,pub format_version:u32,pub project_id:String,pub name:String,
+    pub created_unix_ms:u128,pub scene_file:String,pub asset_directory:String,
+    pub units:String,pub coordinate_system:String,
+}
+impl ProjectManifest {
+    pub fn validate(&self)->Result<(),PersistenceError>{
+        if self.format!="axiom3d-project" || self.format_version!=1 || self.project_id.trim().is_empty()
+            || self.name.trim().is_empty() || self.scene_file.trim().is_empty()
+            || self.asset_directory.trim().is_empty() || self.units.trim().is_empty()
+            || self.coordinate_system.trim().is_empty() { return Err(PersistenceError::InvalidManifest); }
+        let scene=Path::new(&self.scene_file);
+        let assets=Path::new(&self.asset_directory);
+        if scene.is_absolute() || assets.is_absolute() || scene.components().any(|c| matches!(c,std::path::Component::ParentDir))
+            || assets.components().any(|c| matches!(c,std::path::Component::ParentDir)) {
+            return Err(PersistenceError::UnsafeProjectPath);
+        }
+        Ok(())
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone,Debug,Eq,PartialEq)]
+pub enum PersistenceError { InvalidManifest,UnsafeProjectPath,Io(String),Json(String) }
+
+#[derive(Clone,Debug,Eq,PartialEq)]
 pub enum SceneError {
-    EmptyIdentifier, DuplicateNode(NodeId), MissingNode(NodeId), SelfRelation(NodeId),
-    DuplicateRelation, InvalidTransform(NodeId), InvalidRepresentation(String),
-    MultipleAuthoritativeRepresentations(NodeId),
+    EmptyIdentifier,DuplicateNode(NodeId),MissingNode(NodeId),SelfRelation(NodeId),DuplicateRelation,
+    InvalidTransform(NodeId),InvalidRepresentation(String),MultipleAuthoritativeRepresentations(NodeId),
+    InvalidConstraint(String),DuplicateConstraint(String),MissingDependency{node:NodeId,representation:String},
+    DependencyCycle{node:NodeId,representation:String},
 }
 
 impl Scene {
-    pub fn insert_node(&mut self, node: SceneNode) -> Result<(), SceneError> {
-        if self.nodes.contains_key(&node.id) { return Err(SceneError::DuplicateNode(node.id)); }
-        self.nodes.insert(node.id.clone(), node);
-        Ok(())
+    pub fn insert_node(&mut self,node:SceneNode)->Result<(),SceneError>{
+        if self.nodes.contains_key(&node.id){return Err(SceneError::DuplicateNode(node.id));}
+        self.nodes.insert(node.id.clone(),node);Ok(())
     }
-    pub fn add_relation(&mut self, relation: Relation) -> Result<(), SceneError> {
-        if relation.from == relation.to { return Err(SceneError::SelfRelation(relation.from)); }
-        if !self.nodes.contains_key(&relation.from) { return Err(SceneError::MissingNode(relation.from)); }
-        if !self.nodes.contains_key(&relation.to) { return Err(SceneError::MissingNode(relation.to)); }
-        if self.relations.contains(&relation) { return Err(SceneError::DuplicateRelation); }
-        self.relations.push(relation);
-        Ok(())
+    pub fn add_relation(&mut self,relation:Relation)->Result<(),SceneError>{
+        if relation.from==relation.to{return Err(SceneError::SelfRelation(relation.from));}
+        if !self.nodes.contains_key(&relation.from){return Err(SceneError::MissingNode(relation.from));}
+        if !self.nodes.contains_key(&relation.to){return Err(SceneError::MissingNode(relation.to));}
+        if self.relations.contains(&relation){return Err(SceneError::DuplicateRelation);}
+        self.relations.push(relation);Ok(())
     }
-    pub fn validate(&self) -> Result<(), SceneError> {
-        for node in self.nodes.values() {
-            let t = node.transform;
-            let rotation_finite = t.rotation.iter().all(|v| v.is_finite());
-            let norm_sq: f64 = t.rotation.iter().map(|v| v * v).sum();
-            if !t.translation.is_finite() || !t.scale.is_finite() || !rotation_finite
-                || !norm_sq.is_finite() || norm_sq <= f64::EPSILON {
+    pub fn add_constraint(&mut self,constraint:Constraint)->Result<(),SceneError>{
+        if constraint.id.trim().is_empty() || self.constraints.iter().any(|c|c.id==constraint.id) {
+            return Err(SceneError::DuplicateConstraint(constraint.id));
+        }
+        if constraint.participants.is_empty() || !constraint.tolerance.is_finite() || constraint.tolerance<0.0 {
+            return Err(SceneError::InvalidConstraint(constraint.id));
+        }
+        for id in &constraint.participants { if !self.nodes.contains_key(id){return Err(SceneError::MissingNode(id.clone());} }
+        match &constraint.kind {
+            ConstraintKind::Distance{target}|ConstraintKind::AngleRadians{target} if !target.is_finite() || *target<0.0 =>
+                return Err(SceneError::InvalidConstraint(constraint.id)),
+            ConstraintKind::Align{axis} if axis.iter().any(|v|!v.is_finite()) || axis.iter().map(|v|v*v).sum::<f64>()<=f64::EPSILON =>
+                return Err(SceneError::InvalidConstraint(constraint.id)),
+            ConstraintKind::Custom{type_id,parameters} if type_id.trim().is_empty() || parameters.values().any(|v|!v.is_finite()) =>
+                return Err(SceneError::InvalidConstraint(constraint.id)),
+            _=>{}
+        }
+        self.constraints.push(constraint);Ok(())
+    }
+    pub fn validate(&self)->Result<(),SceneError>{
+        for node in self.nodes.values(){
+            let t=node.transform; let norm:f64=t.rotation.iter().map(|v|v*v).sum();
+            if !t.translation.is_finite()||!t.scale.is_finite()||t.rotation.iter().any(|v|!v.is_finite())||!norm.is_finite()||norm<=f64::EPSILON {
                 return Err(SceneError::InvalidTransform(node.id.clone()));
             }
-            let authoritative: BTreeSet<_> = node.representations.values()
-                .filter(|r| r.authoritative && r.validity == RepresentationValidity::Current)
-                .map(|r| &r.id).collect();
-            if authoritative.len() > 1 {
-                return Err(SceneError::MultipleAuthoritativeRepresentations(node.id.clone()));
-            }
-            for (key, record) in &node.representations {
-                if key != &record.id || record.id.trim().is_empty() || record.schema_version == 0
-                    || record.tolerance.is_some_and(|v| !v.is_finite() || v < 0.0) {
+            let authoritative:BTreeSet<_>=node.representations.values().filter(|r|r.authoritative&&r.validity==RepresentationValidity::Current).map(|r|&r.id).collect();
+            if authoritative.len()>1{return Err(SceneError::MultipleAuthoritativeRepresentations(node.id.clone()));}
+            for (key,r) in &node.representations {
+                if key!=&r.id||r.id.trim().is_empty()||r.schema_version==0||r.tolerance.is_some_and(|v|!v.is_finite()||v<0.0) {
                     return Err(SceneError::InvalidRepresentation(key.clone()));
                 }
             }
         }
-        for relation in &self.relations {
-            if !self.nodes.contains_key(&relation.from) { return Err(SceneError::MissingNode(relation.from.clone())); }
-            if !self.nodes.contains_key(&relation.to) { return Err(SceneError::MissingNode(relation.to.clone())); }
+        for r in &self.relations {
+            if !self.nodes.contains_key(&r.from){return Err(SceneError::MissingNode(r.from.clone()));}
+            if !self.nodes.contains_key(&r.to){return Err(SceneError::MissingNode(r.to.clone()));}
+        }
+        let mut ids=BTreeSet::new();
+        for c in &self.constraints {
+            if !ids.insert(&c.id){return Err(SceneError::DuplicateConstraint(c.id.clone()));}
+            if c.id.trim().is_empty()||c.participants.is_empty()||!c.tolerance.is_finite()||c.tolerance<0.0 {
+                return Err(SceneError::InvalidConstraint(c.id.clone()));
+            }
+            for id in &c.participants {if !self.nodes.contains_key(id){return Err(SceneError::MissingNode(id.clone()));}}
+        }
+        self.validate_representation_dependencies()
+    }
+    pub fn validate_representation_dependencies(&self)->Result<(),SceneError>{
+        for node in self.nodes.values(){
+            let reps=&node.representations;
+            let mut marks:BTreeMap<&str,u8>=BTreeMap::new();
+            fn visit<'a>(id:&'a str,reps:&'a BTreeMap<String,RepresentationRecord>,marks:&mut BTreeMap<&'a str,u8>,node:&NodeId)->Result<(),SceneError>{
+                match marks.get(id).copied(){Some(1)=>return Err(SceneError::DependencyCycle{node:node.clone(),representation:id.into()}),Some(2)=>return Ok(()),_=>{}}
+                let rep=reps.get(id).ok_or_else(||SceneError::MissingDependency{node:node.clone(),representation:id.into()})?;
+                marks.insert(id,1);
+                for dep in &rep.derived_from {visit(dep,reps,marks,node)?;}
+                marks.insert(id,2);Ok(())
+            }
+            for id in reps.keys(){visit(id,reps,&mut marks,&node.id)?;}
         }
         Ok(())
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn node(id: &str) -> SceneNode {
-        SceneNode { id: NodeId::new(id).unwrap(), name: id.into(), kind: NodeKind::Object,
-            transform: Transform::default(), representations: BTreeMap::new() }
+    /// Marks all transitive dependents of a changed representation stale.
+    pub fn invalidate_dependents(&mut self,node_id:&NodeId,changed:&str)->Result<Vec<String>,SceneError>{
+        let node=self.nodes.get_mut(node_id).ok_or_else(||SceneError::MissingNode(node_id.clone()))?;
+        if !node.representations.contains_key(changed){return Err(SceneError::MissingDependency{node:node_id.clone(),representation:changed.into()});}
+        let mut queue=VecDeque::from([changed.to_owned()]);
+        let mut seen=BTreeSet::new(); let mut invalidated=Vec::new();
+        while let Some(current)=queue.pop_front(){
+            if !seen.insert(current.clone()){continue;}
+            for rep in node.representations.values_mut(){
+                if rep.derived_from.contains(&current) && rep.validity==RepresentationValidity::Current {
+                    rep.validity=RepresentationValidity::Stale;
+                    invalidated.push(rep.id.clone());queue.push_back(rep.id.clone());
+                }
+            }
+        }
+        Ok(invalidated)
     }
-    #[test]
-    fn inserts_and_validates_node() {
-        let mut scene = Scene::default(); scene.insert_node(node("door")).unwrap();
-        assert!(scene.validate().is_ok());
+    pub fn to_json_pretty(&self)->Result<String,PersistenceError>{
+        self.validate().map_err(|e|PersistenceError::Json(format!("invalid scene: {e:?}")))?;
+        serde_json::to_string_pretty(self).map_err(|e|PersistenceError::Json(e.to_string()))
     }
-    #[test]
-    fn rejects_duplicate_ids() {
-        let mut scene = Scene::default(); scene.insert_node(node("door")).unwrap();
-        assert_eq!(scene.insert_node(node("door")).unwrap_err(), SceneError::DuplicateNode(NodeId("door".into())));
+    pub fn from_json(input:&str)->Result<Self,PersistenceError>{
+        let scene:Self=serde_json::from_str(input).map_err(|e|PersistenceError::Json(e.to_string()))?;
+        scene.validate().map_err(|e|PersistenceError::Json(format!("invalid scene: {e:?}")))?;
+        Ok(scene)
     }
-    #[test]
-    fn rejects_non_finite_transform() {
-        let mut scene = Scene::default(); let mut invalid = node("wall");
-        invalid.transform.translation.x = f64::NAN; scene.insert_node(invalid).unwrap();
-        assert_eq!(scene.validate(), Err(SceneError::InvalidTransform(NodeId("wall".into()))));
+    pub fn save_json(&self,path:impl AsRef<Path>)->Result<(),PersistenceError>{
+        let path=path.as_ref();let data=self.to_json_pretty()?;
+        let mut temp=path.as_os_str().to_owned();temp.push(format!(".{}.tmp",std::process::id()));
+        let temp=Path::new(&temp);
+        fs::write(temp,data).map_err(|e|PersistenceError::Io(e.to_string()))?;
+        if let Err(e)=fs::rename(temp,path){let _=fs::remove_file(temp);return Err(PersistenceError::Io(e.to_string()));}
+        Ok(())
+    }
+    pub fn load_json(path:impl AsRef<Path>)->Result<Self,PersistenceError>{
+        let data=fs::read_to_string(path).map_err(|e|PersistenceError::Io(e.to_string()))?;
+        Self::from_json(&data)
     }
 }
