@@ -26,6 +26,4 @@ non-Node3D semantics. It does not implement render capture.
 
 ## Verification boundary
 
-The GDScript is provided as an integration artifact. It must be enabled and
-exercised in a real Godot 4 editor before the adapter can be claimed runtime-
-verified. CI currently verifies Rust SDK contracts, not a Godot editor session.
+The repository now includes a minimal editor test project at test_project/ and a CI smoke test at tests/godot_bridge_runtime.py. The workflow downloads the pinned Godot 4.4.1 editor, opens the test project headlessly, and checks that the plugin starts its loopback listener, negotiates capabilities, rejects an incorrect token, and rejects an operation outside the allow-list. This smoke test does not yet verify scene snapshot/edit/save operations or concurrency. Runtime verification is only claimed after the workflow passes: [Godot runtime workflow](https://github.com/MustafaAliraqi/Axiom3D/actions/workflows/godot-runtime.yml).
