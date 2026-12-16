@@ -42,9 +42,11 @@ The UI has not yet been driven end-to-end inside a packaged desktop window.
 ## Current scope and limits
 
 The viewport currently renders preview primitives, not authoritative Axiom geometry
-assets. The console accepts deterministic local commands: add cube/sphere/plane
-NAME, move NAME X Y Z, and delete NAME. It is not an LLM agent and does not call
-the Rust agent runtime. No production model provider is connected.
+assets. The local Run command accepts deterministic offline commands: add
+cube/sphere/plane NAME, move NAME X Y Z, and delete NAME. The separate Ask Agent
+button calls the Rust agent runtime through a configurable OpenAI-compatible
+Chat Completions provider. This is a protocol adapter, not an official vendor SDK
+or a claim of support for every provider-specific API.
 
 The Blender sync path currently sends one selected primitive into the background
 Blender session. It does not yet import arbitrary Blender projects, synchronize
