@@ -110,6 +110,29 @@ impl ProjectManifest {
     }
 }
 
+fn validate_constraint(constraint:&Constraint)->Result<(),SceneError>{
+    let invalid = constraint.id.trim().is_empty() || constraint.participants.is_empty()
+        || !constraint.tolerance.is_finite() || constraint.tolerance < 0.0
+        || match &constraint.kind {
+            ConstraintKind::Distance{target} => !target.is_finite() || *target < 0.0,
+            ConstraintKind::AngleRadians{target} => !target.is_finite(),
+            ConstraintKind::Align{axis} => axis.iter().any(|v|!v.is_finite())
+                || axis.iter().map(|v|v*v).sum::<f64>() <= f64::EPSILON,
+            ConstraintKind::Custom{type_id,parameters} => type_id.trim().is_empty()
+                || parameters.values().any(|v|!v.is_finite()),
+            _ => false,
+        };
+    if invalid { Err(SceneError::InvalidConstraint(constraint.id.clone())) } else { Ok(()) }
+}
+
+fn safe_asset_reference(value:&str)->bool {
+    let normalized=value.replace('\\', "/");
+    let path=Path::new(&normalized);
+    !normalized.trim().is_empty() && !path.is_absolute() && !normalized.starts_with('/')
+        && !normalized.as_bytes().get(1).is_some_and(|b| *b==b':')
+        && !path.components().any(|part|matches!(part,std::path::Component::ParentDir))
+}
+
 #[derive(Clone,Debug,Eq,PartialEq)]
 pub enum PersistenceError { InvalidManifest,UnsafeProjectPath,Io(String),Json(String) }
 
