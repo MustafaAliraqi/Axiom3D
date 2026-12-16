@@ -56,7 +56,18 @@ application's private AppData projects directory; filenames are restricted to a
 single .axiom.json file name. Browser preview falls back to downloading JSON when
 native storage is unavailable.
 
-Script source is editable/exportable but never executed by the UI. Full geometry
-asset rendering, transaction-backed undo, multi-file project/assets, the IDE's
-connection to axiom-agent-runtime, model-provider configuration, and complete
-multi-application scene synchronization remain future integration work.
+The model provider reads configuration from the desktop process environment; the API key is never placed in React state, browser storage, scene files or logs.
+
+~~~sh
+export AXIOM3D_API_KEY="your-api-key"
+export AXIOM3D_MODEL="your-model-id"
+# Optional; defaults to https://api.openai.com/v1
+export AXIOM3D_API_BASE_URL="https://api.openai.com/v1"
+npm run tauri dev
+~~~
+
+On Windows PowerShell, set the same variables with $env:AXIOM3D_API_KEY, $env:AXIOM3D_MODEL and $env:AXIOM3D_API_BASE_URL before launching. Local OpenAI-compatible endpoints may use HTTP only on loopback (for example 127.0.0.1); remote endpoints must use HTTPS.
+
+The initial agent tool allow-list is deliberately limited to scene.inspect, scene.add_primitive and scene.move_primitive. It cannot delete nodes, run scripts, access arbitrary files, or invoke Blender. To send a selected preview primitive to Blender, use Send Selected explicitly. The provider and host tests are being run in CI before this integration is marked verified.
+
+Script source is editable/exportable but never executed by the UI. Full geometry asset rendering, transaction-backed undo, multi-file project/assets, broader model-provider protocols, model-driven Blender tools, and complete multi-application scene synchronization remain future integration work.
