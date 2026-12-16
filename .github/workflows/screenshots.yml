@@ -1,0 +1,50 @@
+name: IDE Screenshot Capture
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/ide/**"
+      - ".github/workflows/screenshots.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/ide
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install frontend dependencies
+        run: npm install
+      - name: Build frontend
+        run: npm run build
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Capture actual IDE screenshots
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 > /tmp/axiom-vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 2
+          done
+          node scripts/capture-screenshots.mjs
+      - name: Commit screenshots to the repository
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ../../docs/screenshots/*.png
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: refresh real IDE screenshots"
+            git push origin HEAD:main
+          fi
