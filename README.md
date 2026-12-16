@@ -31,7 +31,7 @@ These screenshots are captured from the running IDE frontend in CI, not hand-dra
 - **Spatial intelligence:** coordinate-frame graph, frame-aware conversions, supported constraint evaluation, impact traversal and bounded non-mutating counterfactual previews.
 - **IDE:** Three.js viewport, scene explorer, selection, transform inspector, scene JSON editor, script export, local deterministic scene commands, revision history/diff, Tauri desktop shell and a persistent Blender bridge for selected primitive sync. The local command console is not an LLM agent.
 - **Verification and simulation:** mesh/topology reports, tolerance comparisons, RGBA pixel diff, timing summaries and bounded Rapier rigid-body simulation.
-- **Adapter SDK and Godot bridge:** versioned SDK contracts and an authenticated loopback Godot 4 editor plugin. Godot editor/runtime verification is still pending.
+- **Adapter SDK and Godot bridge:** versioned SDK contracts and an authenticated loopback Godot 4 editor plugin. A Godot 4.4.1 editor smoke test passed (plugin startup, authentication, scene snapshot and transform write); the expanded mesh-creation and project-save runtime test is being completed.
 
 ## Architecture and development
 
