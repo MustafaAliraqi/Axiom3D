@@ -1,6 +1,6 @@
 //! Representation-neutral scene model, project metadata, constraints and persistence.
 use serde::{Deserialize, Serialize};
-use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, path::Path};
+use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, fs::OpenOptions, io::Write, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 pub struct NodeId(pub String);
@@ -85,11 +85,7 @@ impl ProjectManifest {
     }
     pub fn save_json(&self,path:impl AsRef<Path>)->Result<(),PersistenceError>{
         let path=path.as_ref();let data=self.to_json_pretty()?;
-        let mut temp=path.as_os_str().to_owned();temp.push(format!(".{}.tmp",std::process::id()));
-        let temp=Path::new(&temp);
-        fs::write(temp,data).map_err(|e|PersistenceError::Io(e.to_string()))?;
-        if let Err(e)=fs::rename(temp,path){let _=fs::remove_file(temp);return Err(PersistenceError::Io(e.to_string()));}
-        Ok(())
+        write_file_safely(path, data.as_bytes())
     }
     pub fn load_json(path:impl AsRef<Path>)->Result<Self,PersistenceError>{
         let data=fs::read_to_string(path).map_err(|e|PersistenceError::Io(e.to_string()))?;
@@ -135,6 +131,61 @@ fn safe_asset_reference(value:&str)->bool {
 
 #[derive(Clone,Debug,Eq,PartialEq)]
 pub enum PersistenceError { InvalidManifest,UnsafeProjectPath,Io(String),Json(String) }
+
+/// Writes through a unique same-directory staging file and preserves the previous
+/// destination if replacement fails. On Unix, rename is atomic. Windows uses a
+/// backup-and-restore replacement because std::fs::rename cannot overwrite a file.
+pub fn write_file_safely(path: impl AsRef<Path>, bytes: &[u8]) -> Result<(), PersistenceError> {
+    let target = path.as_ref();
+    let parent = target.parent().unwrap_or_else(|| Path::new("."));
+    let file_name = target.file_name().and_then(|name| name.to_str())
+        .ok_or_else(|| PersistenceError::Io("target filename is not valid UTF-8".into()))?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)
+        .map_err(|error| PersistenceError::Io(error.to_string()))?.as_nanos();
+    let temporary = parent.join(format!(".{file_name}.{}.{}.tmp", std::process::id(), nonce));
+    let mut staged = OpenOptions::new().write(true).create_new(true).open(&temporary)
+        .map_err(|error| PersistenceError::Io(format!("could not create staging file: {error}")))?;
+    let write_result = staged.write_all(bytes).and_then(|_| staged.sync_all());
+    drop(staged);
+    if let Err(error) = write_result {
+        let _ = fs::remove_file(&temporary);
+        return Err(PersistenceError::Io(format!("could not flush staging file: {error}")));
+    }
+
+    #[cfg(not(windows))]
+    let replace_result = fs::rename(&temporary, target);
+
+    #[cfg(windows)]
+    let replace_result = {
+        if target.exists() {
+            let backup = parent.join(format!(".{file_name}.{}.{}.bak", std::process::id(), nonce));
+            match fs::rename(target, &backup) {
+                Err(error) => Err(error),
+                Ok(()) => match fs::rename(&temporary, target) {
+                    Ok(()) => {
+                        let _ = fs::remove_file(backup);
+                        Ok(())
+                    }
+                    Err(error) => match fs::rename(&backup, target) {
+                        Ok(()) => Err(error),
+                        Err(restore_error) => Err(std::io::Error::new(
+                            error.kind(),
+                            format!("replacement failed ({error}); restore failed ({restore_error})"),
+                        )),
+                    },
+                },
+            }
+        } else {
+            fs::rename(&temporary, target)
+        }
+    };
+
+    if let Err(error) = replace_result {
+        let _ = fs::remove_file(&temporary);
+        return Err(PersistenceError::Io(format!("could not replace destination: {error}")));
+    }
+    Ok(())
+}
 
 #[derive(Clone,Debug,Eq,PartialEq)]
 pub enum SceneError {
@@ -243,11 +294,7 @@ impl Scene {
     }
     pub fn save_json(&self,path:impl AsRef<Path>)->Result<(),PersistenceError>{
         let path=path.as_ref();let data=self.to_json_pretty()?;
-        let mut temp=path.as_os_str().to_owned();temp.push(format!(".{}.tmp",std::process::id()));
-        let temp=Path::new(&temp);
-        fs::write(temp,data).map_err(|e|PersistenceError::Io(e.to_string()))?;
-        if let Err(e)=fs::rename(temp,path){let _=fs::remove_file(temp);return Err(PersistenceError::Io(e.to_string()));}
-        Ok(())
+        write_file_safely(path, data.as_bytes())
     }
     pub fn load_json(path:impl AsRef<Path>)->Result<Self,PersistenceError>{
         let data=fs::read_to_string(path).map_err(|e|PersistenceError::Io(e.to_string()))?;
@@ -369,5 +416,27 @@ mod stale_chain_tests {
         let changed=scene.invalidate_dependents(&NodeId("n".into()),"a").unwrap();
         assert_eq!(changed,vec!["c".to_owned()]);
         assert_eq!(scene.nodes[&NodeId("n".into())].representations["c"].validity,RepresentationValidity::Stale);
+    }
+}
+
+
+#[cfg(test)]
+mod safe_write_tests {
+    use super::write_file_safely;
+    use std::{fs, time::{SystemTime, UNIX_EPOCH}};
+
+    #[test]
+    fn safely_creates_and_replaces_existing_json_file() {
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let directory = std::env::temp_dir().join(format!("axiom-scene-safe-write-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+        let target = directory.join("scene.json");
+
+        write_file_safely(&target, br#"{"revision":1}"#).unwrap();
+        write_file_safely(&target, br#"{"revision":2}"#).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), br#"{"revision":2}"#);
+        assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
+
+        fs::remove_dir_all(directory).unwrap();
     }
 }
