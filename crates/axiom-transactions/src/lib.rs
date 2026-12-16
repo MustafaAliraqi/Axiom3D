@@ -19,6 +19,7 @@ impl SceneTransaction {
         let revision = self.base_revision.checked_add(1).ok_or(TransactionError::RevisionOverflow)?;
         target.nodes = self.working.nodes;
         target.relations = self.working.relations;
+        target.constraints = self.working.constraints;
         target.schema_version = self.working.schema_version;
         target.revision = revision;
         Ok(revision)
