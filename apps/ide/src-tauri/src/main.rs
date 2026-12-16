@@ -134,20 +134,38 @@ fn spawn_blender_session(app: &AppHandle) -> Result<BlenderSession, String> {
         let mut reader = std::io::BufReader::new(stdout);
         loop {
             let mut line = Vec::new();
-            match reader.read_until(b'\n', &mut line) {
-                Ok(0) => {
-                    let _ = sender.send(Err("Blender closed its stdout pipe.".into()));
-                    break;
-                }
-                Ok(_) => {
-                    if sender.send(Ok(line)).is_err() {
-                        break;
+            loop {
+                let available = match reader.fill_buf() {
+                    Ok(bytes) => bytes,
+                    Err(error) => {
+                        let _ = sender.send(Err(format!("Could not read Blender response: {error}")));
+                        return;
                     }
+                };
+                if available.is_empty() {
+                    let message = if line.is_empty() {
+                        "Blender closed its stdout pipe.".to_owned()
+                    } else {
+                        "Blender closed stdout in the middle of a response line.".to_owned()
+                    };
+                    let _ = sender.send(Err(message));
+                    return;
                 }
-                Err(error) => {
-                    let _ = sender.send(Err(format!("Could not read Blender response: {error}")));
+                let newline = available.iter().position(|byte| *byte == b'\n');
+                let take = newline.map_or(available.len(), |position| position + 1);
+                if line.len() + take > MAX_LINE_BYTES {
+                    let _ = sender.send(Err("Blender response exceeded the 4 MiB protocol limit.".into()));
+                    return;
+                }
+                let chunk = available[..take].to_vec();
+                reader.consume(take);
+                line.extend_from_slice(&chunk);
+                if newline.is_some() {
                     break;
                 }
+            }
+            if sender.send(Ok(line)).is_err() {
+                break;
             }
         }
     });
