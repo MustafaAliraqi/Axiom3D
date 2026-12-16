@@ -55,7 +55,7 @@ jobs:
       - name: Test Windows desktop host persistence
         if: runner.os == 'Windows'
         working-directory: apps/ide
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
       - name: Build desktop application
         working-directory: apps/ide
         run: npm run tauri build
