@@ -1,10 +1,38 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::{fs, path::{Path, PathBuf}};
-use tauri::{AppHandle, Manager};
+use axiom_blender_adapter::{BridgeRequest, BridgeResponse, BlenderOperation, MAX_LINE_BYTES};
+use std::{
+    fs,
+    io::{BufRead, Read, Write},
+    path::PathBuf,
+    process::{Child, ChildStdin, Command, Stdio},
+    sync::{mpsc, Mutex},
+    thread,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use tauri::{AppHandle, Manager, State};
+
+const BLENDER_BRIDGE: &str = include_str!("../../../../integrations/blender/axiom_blender_bridge.py");
+const BLENDER_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
+struct BlenderSession {
+    child: Child,
+    stdin: ChildStdin,
+    responses: mpsc::Receiver<Result<Vec<u8>, String>>,
+}
+
+impl Drop for BlenderSession {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[derive(Default)]
+struct BlenderSessionState(Mutex<Option<BlenderSession>>);
 
 fn project_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
-    let path = Path::new(name);
+    let path = std::path::Path::new(name);
     let valid = path.components().count() == 1
         && path.file_name().and_then(|v| v.to_str()) == Some(name)
         && name.ends_with(".axiom.json")
@@ -37,9 +65,145 @@ fn load_scene(app: AppHandle, name: String) -> Result<serde_json::Value, String>
     serde_json::from_slice(&bytes).map_err(|e| e.to_string())
 }
 
+fn blender_paths(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let bridge_dir = data.join("bridge");
+    let workspace = data.join("blender-workspace");
+    fs::create_dir_all(&bridge_dir).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&workspace).map_err(|e| e.to_string())?;
+    let script = bridge_dir.join("axiom_blender_bridge.py");
+    fs::write(&script, BLENDER_BRIDGE).map_err(|e| e.to_string())?;
+    Ok((script, workspace))
+}
+
+fn send_blender_request(
+    session: &mut BlenderSession,
+    operation: BlenderOperation,
+    args: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    if session.child.try_wait().map_err(|e| e.to_string())?.is_some() {
+        return Err("Blender bridge process has exited. Reconnect to Blender.".into());
+    }
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?.as_nanos();
+    let request_id = format!("axiom-{nonce}");
+    let request = BridgeRequest::new(request_id.clone(), operation, args)
+        .map_err(|e| format!("Invalid Blender bridge request: {e:?}"))?;
+    let encoded = request.encode_line().map_err(|e| format!("Could not encode Blender request: {e:?}"))?;
+    session.stdin.write_all(&encoded).map_err(|e| format!("Could not write to Blender bridge: {e}"))?;
+    session.stdin.flush().map_err(|e| format!("Could not flush Blender request: {e}"))?;
+
+    let line = session.responses.recv_timeout(BLENDER_REQUEST_TIMEOUT)
+        .map_err(|error| match error {
+            mpsc::RecvTimeoutError::Timeout => "Blender request timed out after 30 seconds.".to_owned(),
+            mpsc::RecvTimeoutError::Disconnected => "Blender bridge output closed unexpectedly.".to_owned(),
+        })??;
+    if line.len() > MAX_LINE_BYTES {
+        return Err("Blender response exceeded the 4 MiB protocol limit.".into());
+    }
+    let response = BridgeResponse::decode_line(&line, &request_id)
+        .map_err(|e| format!("Invalid Blender bridge response: {e:?}"))?;
+    if !response.ok {
+        return Err(response.error.map(|e| format!("Blender {}: {}", e.code, e.message))
+            .unwrap_or_else(|| "Blender returned an unspecified error.".into()));
+    }
+    response.result.ok_or_else(|| "Blender returned no result payload.".into())
+}
+
+fn spawn_blender_session(app: &AppHandle) -> Result<BlenderSession, String> {
+    let executable = std::env::var("AXIOM3D_BLENDER_EXECUTABLE").unwrap_or_else(|_| "blender".into());
+    let (script, workspace) = blender_paths(app)?;
+    let mut child = Command::new(&executable)
+        .args(["--background", "--factory-startup", "--python"])
+        .arg(&script)
+        .args(["--", "--stdio"])
+        .current_dir(&workspace)
+        .env("AXIOM3D_WORKSPACE", &workspace)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Could not launch Blender ({executable}): {e}. Set AXIOM3D_BLENDER_EXECUTABLE if Blender is not on PATH."))?;
+
+    let stdin = child.stdin.take().ok_or("Blender stdin pipe was unavailable.")?;
+    let stdout = child.stdout.take().ok_or("Blender stdout pipe was unavailable.")?;
+    let (sender, responses) = mpsc::channel();
+    thread::spawn(move || {
+        let mut reader = std::io::BufReader::new(stdout);
+        loop {
+            let mut line = Vec::new();
+            match reader.read_until(b'\n', &mut line) {
+                Ok(0) => {
+                    let _ = sender.send(Err("Blender closed its stdout pipe.".into()));
+                    break;
+                }
+                Ok(_) => {
+                    if sender.send(Ok(line)).is_err() {
+                        break;
+                    }
+                }
+                Err(error) => {
+                    let _ = sender.send(Err(format!("Could not read Blender response: {error}")));
+                    break;
+                }
+            }
+        }
+    });
+
+    Ok(BlenderSession { child, stdin, responses })
+}
+
+#[tauri::command]
+fn blender_connect(app: AppHandle, state: State<'_, BlenderSessionState>) -> Result<serde_json::Value, String> {
+    let mut guard = state.0.lock().map_err(|_| "Blender session lock is poisoned.")?;
+    if guard.as_mut().and_then(|session| session.child.try_wait().ok().flatten()).is_some() {
+        *guard = None;
+    }
+    if guard.is_none() {
+        *guard = Some(spawn_blender_session(&app)?);
+    }
+    let session = guard.as_mut().ok_or("Blender session could not be started.")?;
+    match send_blender_request(session, BlenderOperation::Capabilities, serde_json::json!({})) {
+        Ok(capabilities) => Ok(capabilities),
+        Err(error) => {
+            *guard = None;
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+fn blender_request(
+    state: State<'_, BlenderSessionState>,
+    operation: BlenderOperation,
+    args: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let mut guard = state.0.lock().map_err(|_| "Blender session lock is poisoned.")?;
+    let session = guard.as_mut().ok_or("Blender is not connected. Connect first.")?;
+    let result = send_blender_request(session, operation, args);
+    if result.is_err() {
+        *guard = None;
+    }
+    result
+}
+
+#[tauri::command]
+fn blender_disconnect(state: State<'_, BlenderSessionState>) -> Result<(), String> {
+    let mut guard = state.0.lock().map_err(|_| "Blender session lock is poisoned.")?;
+    *guard = None;
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![save_scene, load_scene])
+        .manage(BlenderSessionState::default())
+        .invoke_handler(tauri::generate_handler![
+            save_scene,
+            load_scene,
+            blender_connect,
+            blender_request,
+            blender_disconnect
+        ])
         .run(tauri::generate_context!())
         .expect("failed to launch Axiom3D desktop shell");
 }
