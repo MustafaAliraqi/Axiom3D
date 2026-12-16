@@ -94,6 +94,18 @@ def main():
             })
             assert transformed["ok"] is True, transformed
 
+            invalid_mesh = request(sock, {
+                "protocol": 1, "request_id": "ci-invalid-mesh-index", "token": TOKEN,
+                "operation": "mesh.create_triangles",
+                "args": {
+                    "name": "InvalidTriangle",
+                    "vertices": [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+                    "faces": [[0.5, 1, 2]],
+                },
+            })
+            assert invalid_mesh["ok"] is False, invalid_mesh
+            assert invalid_mesh["error"]["code"] == "invalid_index", invalid_mesh
+
             created = request(sock, {
                 "protocol": 1, "request_id": "ci-mesh", "token": TOKEN,
                 "operation": "mesh.create_triangles",
@@ -105,6 +117,12 @@ def main():
             })
             assert created["ok"] is True, created
             assert created["result"]["triangles"] == 1, created
+            snapshot_after_mesh = request(sock, {
+                "protocol": 1, "request_id": "ci-snapshot-mesh", "token": TOKEN,
+                "operation": "scene.snapshot", "args": {},
+            })
+            assert snapshot_after_mesh["ok"] is True, snapshot_after_mesh
+            assert any(item["name"] == "AxiomBridgeTriangle" for item in snapshot_after_mesh["result"]["objects"]), snapshot_after_mesh
 
             saved = request(sock, {
                 "protocol": 1, "request_id": "ci-save", "token": TOKEN,
@@ -113,6 +131,9 @@ def main():
             assert saved["ok"] is True, saved
             saved_path = os.path.join(PROJECT, "axiom3d_exports", "runtime-smoke.tscn")
             assert os.path.isfile(saved_path), saved_path
+            with open(saved_path, "r", encoding="utf-8") as saved_scene:
+                saved_text = saved_scene.read()
+            assert "AxiomBridgeTriangle" in saved_text, "saved scene did not contain the created mesh"
 
             unauthorized = request(sock, {
                 "protocol": 1, "request_id": "ci-unauthorized", "token": "wrong",
