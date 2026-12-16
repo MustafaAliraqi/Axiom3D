@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 MODULE = Path(__file__).parents[1] / "integrations" / "blender" / "axiom_blender_bridge.py"
@@ -53,6 +54,31 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(result["request_id"], "test-1")
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"]["code"], "unsupported_operation")
+
+    def test_snapshot_mesh_respects_global_geometry_budget(self):
+        mesh = SimpleNamespace(
+            vertices=[SimpleNamespace(co=(0.0, 0.0, 0.0)) for _ in range(3)],
+            polygons=[SimpleNamespace(vertices=(0, 1, 2))],
+        )
+        snapshot, remaining_vertices, remaining_faces = BRIDGE.snapshot_mesh(mesh, 3, 1)
+        self.assertFalse(snapshot["truncated"])
+        self.assertEqual(snapshot["vertex_count"], 3)
+        self.assertEqual(snapshot["face_count"], 1)
+        self.assertEqual(remaining_vertices, 0)
+        self.assertEqual(remaining_faces, 0)
+
+    def test_oversized_snapshot_mesh_omits_geometry_explicitly(self):
+        mesh = SimpleNamespace(
+            vertices=[SimpleNamespace(co=(0.0, 0.0, 0.0)) for _ in range(4)],
+            polygons=[SimpleNamespace(vertices=(0, 1, 2))],
+        )
+        snapshot, remaining_vertices, remaining_faces = BRIDGE.snapshot_mesh(mesh, 3, 1)
+        self.assertTrue(snapshot["truncated"])
+        self.assertEqual(snapshot["vertices"], [])
+        self.assertEqual(snapshot["faces"], [])
+        self.assertEqual(snapshot["vertex_count"], 4)
+        self.assertEqual(remaining_vertices, 3)
+        self.assertEqual(remaining_faces, 1)
 
 if __name__ == "__main__":
     unittest.main()
