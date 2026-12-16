@@ -1,0 +1,11 @@
+{
+  "format": "axiom3d-project",
+  "format_version": 1,
+  "project_id": "example-blockout",
+  "name": "Axiom3D Blockout Example",
+  "created_unix_ms": 0,
+  "scene_file": "scene/main.json",
+  "asset_directory": "assets",
+  "units": "m",
+  "coordinate_system": "right-handed-z-up"
+}
