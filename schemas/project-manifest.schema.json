@@ -1,0 +1,14 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://axiom3d.dev/schemas/project-manifest-v1.json",
+  "title":"Axiom3D Project Manifest",
+  "type":"object",
+  "required":["format","format_version","project_id","name","created_unix_ms","scene_file","asset_directory","units","coordinate_system"],
+  "properties":{
+    "format":{"const":"axiom3d-project"},"format_version":{"const":1},
+    "project_id":{"type":"string","minLength":1},"name":{"type":"string","minLength":1},
+    "created_unix_ms":{"type":"integer","minimum":0},"scene_file":{"type":"string","minLength":1},
+    "asset_directory":{"type":"string","minLength":1},"units":{"type":"string","minLength":1},
+    "coordinate_system":{"type":"string","minLength":1}
+  },"additionalProperties":false
+}
