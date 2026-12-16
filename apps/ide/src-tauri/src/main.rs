@@ -292,7 +292,7 @@ fn main() {
 
 #[cfg(test)]
 mod atomic_save_tests {
-    use super::write_file_safely;
+    use super::{commit_preview_scene, safe_project_target, scene_validation, write_file_safely, Scene};
     use std::{fs, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
 
     fn test_dir() -> PathBuf {
