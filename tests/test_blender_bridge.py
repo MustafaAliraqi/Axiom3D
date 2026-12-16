@@ -39,6 +39,14 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaises(BRIDGE.BridgeError):
             BRIDGE.validate_request(dict(self.valid, operation="python.exec"))
 
+    def test_response_size_is_bounded(self):
+        payload = {"protocol":1,"request_id":"large","ok":True,"result":{"data":"x" * BRIDGE.MAX_LINE_BYTES}}
+        encoded = BRIDGE.encode_response_line(payload)
+        self.assertLessEqual(len(encoded.encode("utf-8")), BRIDGE.MAX_LINE_BYTES)
+        decoded = __import__("json").loads(encoded)
+        self.assertFalse(decoded["ok"])
+        self.assertEqual(decoded["error"]["code"], "response_too_large")
+
     def test_response_echoes_request_id(self):
         request = {"protocol":1,"request_id":"test-1","operation":"unsupported","args":{}}
         result = BRIDGE.handle_line(__import__("json").dumps(request))
