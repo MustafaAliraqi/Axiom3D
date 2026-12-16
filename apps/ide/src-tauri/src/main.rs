@@ -340,7 +340,7 @@ mod atomic_save_tests {
         let outside = dir.join("outside.axiom.json");
         fs::write(&outside, b"outside").unwrap();
         symlink(&outside, root.join("linked.axiom.json")).unwrap();
-        assert!(super::safe_project_target(&root, "linked.axiom.json").is_err());
+        assert!(safe_project_target(&root, "linked.axiom.json").is_err());
         fs::remove_dir_all(dir).unwrap();
     }
 
