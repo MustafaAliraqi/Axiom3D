@@ -38,7 +38,7 @@ func _process(_delta: float) -> void:
     _peer.poll()
     if _peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
         _peer = null
-        _buffer = ""
+        _buffer.clear()
         return
     var available := _peer.get_available_bytes()
     if available <= 0:
@@ -46,7 +46,7 @@ func _process(_delta: float) -> void:
     var packet := _peer.get_data(available)
     if packet[0] != OK:
         _peer = null
-        _buffer = ""
+        _buffer.clear()
         return
     _buffer.append_array(packet[1] as PackedByteArray)
     if _buffer.size() > MAX_LINE_BYTES:
