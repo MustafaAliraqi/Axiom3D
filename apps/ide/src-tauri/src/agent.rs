@@ -402,7 +402,7 @@ mod tests {
             let body = vec![b' '; MAX_PROVIDER_RESPONSE_BYTES + 1];
             write!(
                 stream,
-                "HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 body.len()
             ).unwrap();
             stream.write_all(&body).unwrap();
