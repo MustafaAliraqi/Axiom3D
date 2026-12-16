@@ -92,7 +92,7 @@ def snapshot_mesh(mesh, remaining_vertices, remaining_faces, remaining_indices):
             return {
                 "vertices": [], "faces": [],
                 "vertex_count": vertex_count, "face_count": face_count,
-                "index_count": index_count, "truncated": True,
+                "index_count": None, "index_count_lower_bound": index_count, "truncated": True,
             }, remaining_vertices, remaining_faces, remaining_indices
     return {
         "vertices": [[float(c) for c in vertex.co] for vertex in mesh.vertices],
