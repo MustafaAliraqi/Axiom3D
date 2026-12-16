@@ -422,7 +422,7 @@ mod stale_chain_tests {
 
 #[cfg(test)]
 mod safe_write_tests {
-    use super::write_file_safely;
+    use super::{write_file_safely, ProjectManifest, Scene};
     use std::{fs, time::{SystemTime, UNIX_EPOCH}};
 
     #[test]
@@ -436,6 +436,40 @@ mod safe_write_tests {
         write_file_safely(&target, br#"{"revision":2}"#).unwrap();
         assert_eq!(fs::read(&target).unwrap(), br#"{"revision":2}"#);
         assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn scene_and_manifest_save_json_replace_existing_files() {
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let directory = std::env::temp_dir().join(format!("axiom-scene-save-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+
+        let scene_path = directory.join("scene.json");
+        let mut scene = Scene::default();
+        scene.revision = 1;
+        scene.save_json(&scene_path).unwrap();
+        scene.revision = 2;
+        scene.save_json(&scene_path).unwrap();
+        assert_eq!(Scene::load_json(&scene_path).unwrap().revision, 2);
+
+        let manifest_path = directory.join("project.json");
+        let mut manifest = ProjectManifest {
+            format: "axiom3d-project".into(),
+            format_version: 1,
+            project_id: "safe-save-test".into(),
+            name: "First".into(),
+            created_unix_ms: 1,
+            scene_file: "scene.json".into(),
+            asset_directory: "assets".into(),
+            units: "m".into(),
+            coordinate_system: "right-handed-z-up".into(),
+        };
+        manifest.save_json(&manifest_path).unwrap();
+        manifest.name = "Second".into();
+        manifest.save_json(&manifest_path).unwrap();
+        assert_eq!(ProjectManifest::load_json(&manifest_path).unwrap().name, "Second");
 
         fs::remove_dir_all(directory).unwrap();
     }
