@@ -160,7 +160,7 @@ def execute(request):
 
 def encode_response_line(payload):
     encoded = json.dumps(payload, separators=(",", ":"))
-    if len(encoded.encode("utf-8")) > MAX_LINE_BYTES:
+    if len(encoded.encode("utf-8")) + 1 > MAX_LINE_BYTES:
         request_id = payload.get("request_id") if isinstance(payload, dict) else None
         encoded = json.dumps(
             response(request_id, error=BridgeError("response_too_large", "Response exceeds 4 MiB.")),
