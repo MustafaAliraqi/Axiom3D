@@ -14,6 +14,63 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager, State};
+use std::fs::OpenOptions;
+
+fn atomic_write(target: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = target.parent().ok_or("Target path has no parent directory.")?;
+    let file_name = target.file_name().and_then(|name| name.to_str())
+        .ok_or("Target filename is not valid UTF-8.")?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)
+        .map_err(|error| error.to_string())?.as_nanos();
+    let temporary = parent.join(format!(".{file_name}.{}.{}.tmp", std::process::id(), nonce));
+    let mut staged = OpenOptions::new().write(true).create_new(true).open(&temporary)
+        .map_err(|error| format!("Could not create staged project file: {error}"))?;
+    let stage_result = staged.write_all(bytes).and_then(|_| staged.sync_all());
+    drop(staged);
+    if let Err(error) = stage_result {
+        let _ = fs::remove_file(&temporary);
+        return Err(format!("Could not flush staged project file: {error}"));
+    }
+
+    #[cfg(not(windows))]
+    let replace_result = fs::rename(&temporary, target);
+
+    #[cfg(windows)]
+    let replace_result = {
+        if target.exists() {
+            let backup = parent.join(format!(".{file_name}.{}.{}.bak", std::process::id(), nonce));
+            match fs::rename(target, &backup) {
+                Err(error) => Err(error),
+                Ok(()) => match fs::rename(&temporary, target) {
+                    Ok(()) => {
+                        let _ = fs::remove_file(backup);
+                        Ok(())
+                    }
+                    Err(error) => {
+                        let restore = fs::rename(&backup, target);
+                        match restore {
+                            Ok(()) => Err(error),
+                            Err(restore_error) => Err(std::io::Error::new(
+                                error.kind(),
+                                format!("replacement failed ({error}); restoring the previous project also failed ({restore_error})"),
+                            )),
+                        }
+                    }
+                }
+            }
+        } else {
+            fs::rename(&temporary, target)
+        }
+    };
+
+    if let Err(error) = replace_result {
+        let _ = fs::remove_file(&temporary);
+        return Err(format!("Could not atomically replace project file: {error}"));
+    }
+    Ok(())
+}
+
+
 
 const BLENDER_BRIDGE: &str = include_str!("../../../../integrations/blender/axiom_blender_bridge.py");
 const BLENDER_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -53,12 +110,7 @@ fn save_scene(app: AppHandle, name: String, scene: serde_json::Value) -> Result<
     scene_validation::validate_preview_scene(&scene)?;
     let target = project_path(&app, &name)?;
     let bytes = serde_json::to_vec_pretty(&scene).map_err(|e| e.to_string())?;
-    let temporary = target.with_extension("axiom.json.tmp");
-    fs::write(&temporary, bytes).map_err(|e| e.to_string())?;
-    if target.exists() {
-        fs::remove_file(&target).map_err(|e| e.to_string())?;
-    }
-    fs::rename(&temporary, &target).map_err(|e| e.to_string())?;
+    atomic_write(&target, &bytes)?;
     Ok(target.to_string_lossy().into_owned())
 }
 
