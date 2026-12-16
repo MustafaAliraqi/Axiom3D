@@ -31,9 +31,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
       - name: Install dependencies
         run: npm install
       - name: Audit frontend dependencies
         run: npm audit --audit-level=moderate
+      - name: Test Tauri host and agent provider
+        run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Build desktop application
         run: npm run tauri build
