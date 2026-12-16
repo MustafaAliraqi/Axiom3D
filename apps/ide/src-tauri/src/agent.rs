@@ -247,8 +247,14 @@ impl Tool for SceneTool {
                 }
                 let translation = vector3(input.get("translation"), "translation", [0.0, 0.6, 0.0])?;
                 let scale = vector3(input.get("scale"), "scale", [1.0, 1.0, 1.0])?;
+                if scale.iter().any(|component| component.abs() < 1e-9) {
+                    return Err(AgentError::ToolFailure("scale components must be non-zero".into()));
+                }
                 let nodes = scene.get_mut("nodes").and_then(Value::as_array_mut)
                     .ok_or_else(|| AgentError::ToolFailure("scene has no nodes array".into()))?;
+                if nodes.len() >= 10_000 {
+                    return Err(AgentError::ToolFailure("scene node limit of 10,000 reached".into()));
+                }
                 let nonce = SystemTime::now().duration_since(UNIX_EPOCH)
                     .map_err(|error| AgentError::ToolFailure(error.to_string()))?.as_nanos();
                 let node = json!({
@@ -266,7 +272,9 @@ impl Tool for SceneTool {
                 if id.is_empty() {
                     return Err(AgentError::ToolFailure("a node ID is required".into()));
                 }
-                let translation = vector3(input.get("translation"), "translation", [0.0; 3])?;
+                let translation_value = input.get("translation")
+                    .ok_or_else(|| AgentError::ToolFailure("translation is required".into()))?;
+                let translation = vector3(Some(translation_value), "translation", [0.0; 3])?;
                 let nodes = scene.get_mut("nodes").and_then(Value::as_array_mut)
                     .ok_or_else(|| AgentError::ToolFailure("scene has no nodes array".into()))?;
                 let node = nodes.iter_mut().find(|node| node.get("id").and_then(Value::as_str) == Some(id))
