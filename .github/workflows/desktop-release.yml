@@ -21,7 +21,7 @@ jobs:
             artifact: windows
           - platform: macos-latest
             artifact: macos
-    runs-on: \${{ matrix.platform }}
+    runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
       - name: Install Linux system dependencies
@@ -42,6 +42,6 @@ jobs:
       - name: Upload platform bundles
         uses: actions/upload-artifact@v4
         with:
-          name: Axiom3D-\${{ matrix.artifact }}
+          name: Axiom3D-${{ matrix.artifact }}
           path: apps/ide/src-tauri/target/release/bundle/**
           if-no-files-found: error
