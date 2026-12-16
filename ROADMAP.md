@@ -51,3 +51,13 @@ Perform systematic bug hunting and correction across serialization, geometry, ag
 
 ## Progress reporting
 For every phase, record actual implementation, exact tests/commands and results, limitations, and remaining work. A stub, folder, or interface alone never satisfies an exit criterion.
+
+
+## Live implementation status — 2026-12-16
+
+- **Phase 0:** documentation baseline and Rust CI workflow have been committed.
+- **Phase 1:** initial Rust workspace, scene identity/model types, representation metadata, basic scene validation, geometry contracts, revision-checked scene transactions, and provider-neutral agent interfaces have been committed.
+- **Still required in Phase 1:** project manifest and serialization, typed constraint storage, dependency graph and stale-representation invalidation, asset-reference rules, and a complete scene persistence round trip.
+- **CI:** the first GitHub Actions run was observed starting; its final result has not yet been confirmed.
+
+This status records committed work only. It does not mark Phase 1 complete.
