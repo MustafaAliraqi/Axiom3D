@@ -8,9 +8,15 @@ Axiom3D is not a text-to-3D generator and does not attempt to replace every 3D a
 
 ## Status
 
-The repository has completed **Phases 0–3**. A directory, interface, or design document does not mean a subsystem is implemented.
+The repository has completed **Phases 0–3**. Phases 4–8 now have substantial implementations in the repository; their remaining runtime and release verification is tracked in the [live roadmap](ROADMAP.md). A directory, interface, or design document does not mean a subsystem is implemented.
 
 - [Roadmap](ROADMAP.md)
+- [Blender adapter](integrations/blender/README.md)
+- [Spatial intelligence](docs/spatial-intelligence.md)
+- [IDE frontend](apps/ide/README.md)
+- [Verification and simulation](docs/verification-and-simulation.md)
+- [Adapter SDK](docs/adapter-sdk.md)
+- [Godot adapter](integrations/godot/README.md)
 - [Architecture](ARCHITECTURE.md)
 - [Development guide](CONTRIBUTING.md)
 - [Architecture decisions](docs/decisions/)
