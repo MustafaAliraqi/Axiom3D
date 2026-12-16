@@ -6,9 +6,12 @@ use reqwest::blocking::Client;
 use serde_json::{json, Value};
 use std::{
     env,
+    io::Read,
     sync::{Arc, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
+
+const MAX_PROVIDER_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 
 struct OpenAiCompatibleProvider {
     client: Client,
@@ -116,8 +119,22 @@ impl ModelProvider for OpenAiCompatibleProvider {
             .send()
             .map_err(|error| AgentError::ProviderFailure(format!("HTTP request failed: {error}")))?;
         let status = response.status();
-        let text = response.text()
+        if response.content_length().is_some_and(|length| length > MAX_PROVIDER_RESPONSE_BYTES as u64) {
+            return Err(AgentError::ProviderFailure(format!(
+                "provider response exceeds the {} byte limit", MAX_PROVIDER_RESPONSE_BYTES
+            )));
+        }
+        let mut limited = response.take((MAX_PROVIDER_RESPONSE_BYTES + 1) as u64);
+        let mut response_bytes = Vec::new();
+        limited.read_to_end(&mut response_bytes)
             .map_err(|error| AgentError::ProviderFailure(format!("could not read provider response: {error}")))?;
+        if response_bytes.len() > MAX_PROVIDER_RESPONSE_BYTES {
+            return Err(AgentError::ProviderFailure(format!(
+                "provider response exceeds the {} byte limit", MAX_PROVIDER_RESPONSE_BYTES
+            )));
+        }
+        let text = String::from_utf8(response_bytes)
+            .map_err(|error| AgentError::ProviderFailure(format!("provider response is not UTF-8: {error}")))?;
         let payload: Value = serde_json::from_str(&text)
             .map_err(|error| AgentError::ProviderFailure(format!("provider returned non-JSON HTTP {status}: {error}")))?;
         if !status.is_success() {
@@ -373,6 +390,39 @@ mod tests {
         ).unwrap();
         stream.write_all(&body).unwrap();
         stream.flush().unwrap();
+    }
+
+    #[test]
+    fn provider_rejects_oversized_response_body_before_json_parsing() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = receive_request(&mut stream);
+            let body = vec![b' '; MAX_PROVIDER_RESPONSE_BYTES + 1];
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n",
+                body.len()
+            ).unwrap();
+            stream.write_all(&body).unwrap();
+            stream.flush().unwrap();
+        });
+        let provider = OpenAiCompatibleProvider {
+            client: Client::builder().timeout(Duration::from_secs(10)).build().unwrap(),
+            base_url: format!("http://{address}/v1"),
+            api_key: "local".into(),
+            model: "mock-model".into(),
+        };
+        let request = AgentRequest {
+            task_id: TaskId("oversized-response-test".into()),
+            messages: vec![AgentMessage::user("hello")],
+            tools: Vec::new(),
+            turn_index: 0,
+        };
+        let error = provider.generate(&request).unwrap_err();
+        assert!(format!("{error:?}").contains("exceeds"));
+        server.join().unwrap();
     }
 
     #[test]
