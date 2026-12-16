@@ -181,10 +181,10 @@ impl Scene {
                 }
             }
         }
-        let mut relation_set=Vec::new();
+        let mut relation_set:Vec<&Relation>=Vec::new();
         for r in &self.relations {
             if r.from == r.to { return Err(SceneError::SelfRelation(r.from.clone())); }
-            if relation_set.contains(r) { return Err(SceneError::DuplicateRelation); }
+            if relation_set.contains(&r) { return Err(SceneError::DuplicateRelation); }
             relation_set.push(r);
             if !self.nodes.contains_key(&r.from){return Err(SceneError::MissingNode(r.from.clone()));}
             if !self.nodes.contains_key(&r.to){return Err(SceneError::MissingNode(r.to.clone()));}
