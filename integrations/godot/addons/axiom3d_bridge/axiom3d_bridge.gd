@@ -78,7 +78,8 @@ func _handle_line(line: String) -> void:
         _send_error("", "invalid_request_id", "request_id must be a string containing 1..128 characters.")
         return
     var request_id: String = raw_request_id
-    if typeof(request.get("protocol", -1)) != TYPE_INT or request.get("protocol") != PROTOCOL:
+    var raw_protocol = request.get("protocol", -1)
+    if typeof(raw_protocol) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(raw_protocol)) or float(raw_protocol) != float(PROTOCOL):
         _send_error(request_id, "protocol_mismatch", "Unsupported protocol.")
         return
     var raw_token = request.get("token", "")
