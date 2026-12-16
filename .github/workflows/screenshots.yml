@@ -8,6 +8,10 @@ on:
       - ".github/workflows/screenshots.yml"
   workflow_dispatch:
 
+concurrency:
+  group: axiom3d-screenshots
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -43,10 +47,20 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ../../docs/screenshots/*.png
-          if ! git diff --cached --quiet; then
-            git commit -m "docs: refresh real IDE screenshots"
+          mkdir -p /tmp/axiom3d-screenshots
+          cp ../../docs/screenshots/*.png /tmp/axiom3d-screenshots/
+          for attempt in 1 2 3; do
             git fetch origin main
-            git rebase origin/main
-            git push origin HEAD:main
-          fi
+            git reset --hard origin/main
+            cp /tmp/axiom3d-screenshots/*.png ../../docs/screenshots/
+            git add ../../docs/screenshots/*.png
+            if git diff --cached --quiet; then
+              exit 0
+            fi
+            git commit -m "docs: refresh real IDE screenshots"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+          done
+          echo "Could not publish screenshots after three synchronized attempts."
+          exit 1
