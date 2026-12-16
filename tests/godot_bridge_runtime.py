@@ -93,6 +93,13 @@ def main():
                 },
             })
             assert transformed["ok"] is True, transformed
+            snapshot_after_transform = request(sock, {
+                "protocol": 1, "request_id": "ci-snapshot-transform", "token": TOKEN,
+                "operation": "scene.snapshot", "args": {},
+            })
+            assert snapshot_after_transform["ok"] is True, snapshot_after_transform
+            test_node = next(item for item in snapshot_after_transform["result"]["objects"] if item["name"] == "TestNode")
+            assert test_node["translation"] == [4.0, 5.0, 6.0], test_node
 
             invalid_mesh = request(sock, {
                 "protocol": 1, "request_id": "ci-invalid-mesh-index", "token": TOKEN,
