@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[node name="Axiom3DTestScene" type="Node3D"]
+
+[node name="TestNode" type="Node3D" parent="."]
+position = Vector3(1, 2, 3)
