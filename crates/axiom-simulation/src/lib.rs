@@ -45,7 +45,7 @@ impl SimulationWorld {
     pub fn step(&mut self,count:usize)->Result<SimulationReport,SimulationError>{
         if count>self.config.max_steps.saturating_sub(self.steps){return Err(SimulationError::StepLimit);}
         let gravity=vector![self.config.gravity[0],self.config.gravity[1],self.config.gravity[2]];
-        let mut params=IntegrationParameters::default();params.dt=self.config.timestep;
+        let params=IntegrationParameters{dt:self.config.timestep,..IntegrationParameters::default()};
         for _ in 0..count{
             self.pipeline.step(&gravity,&params,&mut self.islands,&mut self.broad_phase,&mut self.narrow_phase,
                 &mut self.bodies,&mut self.colliders,&mut self.impulse_joints,&mut self.multibody_joints,
