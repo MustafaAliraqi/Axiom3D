@@ -163,6 +163,20 @@ def main():
             assert unsupported["ok"] is False, unsupported
             assert unsupported["error"]["code"] == "unsupported_operation", unsupported
 
+            malformed_args = request(sock, {
+                "protocol": 1, "request_id": "ci-malformed-args", "token": TOKEN,
+                "operation": "capabilities", "args": [],
+            })
+            assert malformed_args["ok"] is False, malformed_args
+            assert malformed_args["error"]["code"] == "invalid_arguments", malformed_args
+
+            malformed_protocol = request(sock, {
+                "protocol": "1", "request_id": "ci-malformed-protocol", "token": TOKEN,
+                "operation": "capabilities", "args": {},
+            })
+            assert malformed_protocol["ok"] is False, malformed_protocol
+            assert malformed_protocol["error"]["code"] == "protocol_mismatch", malformed_protocol
+
         print("Godot 4 editor runtime test passed: plugin startup, capabilities, fragmented JSONL, scene snapshot, transform write, triangle mesh creation, project save, authentication and allow-list.")
     finally:
         process.terminate()
