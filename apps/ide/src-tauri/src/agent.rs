@@ -319,6 +319,7 @@ fn run_agent(prompt: String, scene: Value) -> Result<Value, String> {
     ).map_err(|error| format!("Agent runtime failed: {error:?}"))?;
     let final_scene = scene_state.lock()
         .map_err(|_| "Scene lock is poisoned.")?.clone();
+    crate::scene_validation::validate_preview_scene(&final_scene)?;
     Ok(json!({
         "reply":report.final_message,
         "scene":final_scene,
