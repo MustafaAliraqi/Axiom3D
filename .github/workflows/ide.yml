@@ -24,10 +24,14 @@ jobs:
         working-directory: apps/ide
     steps:
       - uses: actions/checkout@v4
+      - name: Install Linux Tauri dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - name: Install dependencies
         run: npm install
-      - name: Build IDE
-        run: npm run build
+      - name: Build desktop application
+        run: npm run tauri build
