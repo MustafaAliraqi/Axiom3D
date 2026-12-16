@@ -12,6 +12,10 @@ on:
       - ".github/workflows/phase1-verification.yml"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
