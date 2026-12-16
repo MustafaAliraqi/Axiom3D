@@ -16,3 +16,6 @@ apps/ide/dist
 
 # Generated Tauri icon (decoded from the tracked base64 source)
 apps/ide/src-tauri/icons/icon.png
+
+apps/ide/src-tauri/icons/icon.ico
+apps/ide/src-tauri/icons/icon.icns
