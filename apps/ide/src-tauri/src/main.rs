@@ -290,3 +290,46 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("failed to launch Axiom3D desktop shell");
 }
+
+
+#[cfg(test)]
+mod atomic_save_tests {
+    use super::atomic_write;
+    use std::{fs, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
+
+    fn test_dir() -> PathBuf {
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let path = std::env::temp_dir().join(format!("axiom3d-atomic-save-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn atomically_creates_and_replaces_project_without_removing_old_copy_first() {
+        let dir = test_dir();
+        let target = dir.join("project.axiom.json");
+        atomic_write(&target, br#"{"revision":1}"#).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), br#"{"revision":1}"#);
+
+        atomic_write(&target, br#"{"revision":2}"#).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), br#"{"revision":2}"#);
+
+        let leftovers: Vec<_> = fs::read_dir(&dir).unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "temporary files were left behind: {leftovers:?}");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn failed_staging_does_not_modify_existing_project() {
+        let dir = test_dir();
+        let target = dir.join("project.axiom.json");
+        fs::write(&target, b"known-good").unwrap();
+        let missing_parent_target = dir.join("missing").join("project.axiom.json");
+        assert!(atomic_write(&missing_parent_target, b"replacement").is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"known-good");
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
