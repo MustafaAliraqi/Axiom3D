@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://axiom3d.dev/schemas/blender-bridge-request-v1.schema.json",
+  "title": "Axiom3D Blender Bridge Request",
+  "type": "object",
+  "required": [
+    "protocol",
+    "request_id",
+    "operation"
+  ],
+  "properties": {
+    "protocol": {
+      "const": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "operation": {
+      "enum": [
+        "capabilities",
+        "scene.snapshot",
+        "object.create_mesh",
+        "object.set_transform",
+        "render.capture",
+        "project.save"
+      ]
+    },
+    "args": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}
