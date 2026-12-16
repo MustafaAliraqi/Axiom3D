@@ -75,6 +75,14 @@ pub struct ProjectManifest {
     pub units:String,pub coordinate_system:String,
 }
 impl ProjectManifest {
+    pub fn to_json_pretty(&self)->Result<String,PersistenceError>{
+        self.validate()?;
+        serde_json::to_string_pretty(self).map_err(|e|PersistenceError::Json(e.to_string()))
+    }
+    pub fn from_json(input:&str)->Result<Self,PersistenceError>{
+        let manifest:Self=serde_json::from_str(input).map_err(|e|PersistenceError::Json(e.to_string()))?;
+        manifest.validate()?; Ok(manifest)
+    }
     pub fn validate(&self)->Result<(),PersistenceError>{
         if self.format!="axiom3d-project" || self.format_version!=1 || self.project_id.trim().is_empty()
             || self.name.trim().is_empty() || self.scene_file.trim().is_empty()
@@ -278,5 +286,17 @@ mod phase1_tests {
             name:"test".into(),created_unix_ms:0,scene_file:"../outside.json".into(),
             asset_directory:"assets".into(),units:"m".into(),coordinate_system:"right-handed-z-up".into()};
         assert_eq!(manifest.validate(),Err(PersistenceError::UnsafeProjectPath));
+    }
+}
+
+#[cfg(test)]
+mod manifest_tests {
+    use super::*;
+    #[test]
+    fn project_manifest_round_trip() {
+        let m=ProjectManifest{format:"axiom3d-project".into(),format_version:1,project_id:"id-1".into(),
+            name:"Demo".into(),created_unix_ms:42,scene_file:"scene/main.json".into(),
+            asset_directory:"assets".into(),units:"m".into(),coordinate_system:"right-handed-z-up".into()};
+        assert_eq!(ProjectManifest::from_json(&m.to_json_pretty().unwrap()).unwrap(),m);
     }
 }
