@@ -23,6 +23,9 @@ fn save_scene(app: AppHandle, name: String, scene: serde_json::Value) -> Result<
     let bytes = serde_json::to_vec_pretty(&scene).map_err(|e| e.to_string())?;
     let temporary = target.with_extension("axiom.json.tmp");
     fs::write(&temporary, bytes).map_err(|e| e.to_string())?;
+    if target.exists() {
+        fs::remove_file(&target).map_err(|e| e.to_string())?;
+    }
     fs::rename(&temporary, &target).map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().into_owned())
 }
