@@ -3,8 +3,20 @@ name: Phase 4 Blender Protocol Verification
 on:
   push:
     branches: [main]
+    paths:
+      - "integrations/blender/**"
+      - "crates/axiom-blender-adapter/**"
+      - "tests/blender_*.py"
+      - "tests/test_blender_bridge.py"
+      - ".github/workflows/phase4-blender.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "integrations/blender/**"
+      - "crates/axiom-blender-adapter/**"
+      - "tests/blender_*.py"
+      - "tests/test_blender_bridge.py"
+      - ".github/workflows/phase4-blender.yml"
   workflow_dispatch:
 
 permissions:
