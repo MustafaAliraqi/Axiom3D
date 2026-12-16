@@ -9,6 +9,9 @@ MAX_LINE_BYTES = 4 * 1024 * 1024
 MAX_OBJECTS = 10000
 MAX_VERTICES = 2_000_000
 MAX_FACES = 2_000_000
+MAX_SNAPSHOT_OBJECTS = 2_000
+MAX_SNAPSHOT_VERTICES = 25_000
+MAX_SNAPSHOT_FACES = 25_000
 SUPPORTED_OPERATIONS = {"capabilities", "scene.snapshot", "object.create_mesh",
                         "object.set_transform", "render.capture", "project.save"}
 
@@ -72,6 +75,22 @@ def validate_request(request):
             raise BridgeError("invalid_argument", "path is required")
     return request
 
+def snapshot_mesh(mesh, remaining_vertices, remaining_faces):
+    vertex_count = len(mesh.vertices)
+    face_count = len(mesh.polygons)
+    if vertex_count > remaining_vertices or face_count > remaining_faces:
+        return {
+            "vertices": [], "faces": [],
+            "vertex_count": vertex_count, "face_count": face_count,
+            "truncated": True,
+        }, remaining_vertices, remaining_faces
+    return {
+        "vertices": [[float(c) for c in vertex.co] for vertex in mesh.vertices],
+        "faces": [[int(index) for index in polygon.vertices] for polygon in mesh.polygons],
+        "vertex_count": vertex_count, "face_count": face_count,
+        "truncated": False,
+    }, remaining_vertices - vertex_count, remaining_faces - face_count
+
 def response(rid, result=None, error=None):
     out = {"protocol": PROTOCOL_VERSION, "request_id": rid, "ok": error is None}
     out["result" if error is None else "error"] = (result or {}) if error is None else {"code": error.code, "message": str(error)}
@@ -114,17 +133,28 @@ def execute(request):
                 "limits": {"objects": MAX_OBJECTS, "vertices": MAX_VERTICES, "faces": MAX_FACES}}
     import bpy
     if op == "scene.snapshot":
+        scene_objects = list(bpy.context.scene.objects)
         objects = []
-        for obj in list(bpy.context.scene.objects)[:MAX_OBJECTS]:
+        remaining_vertices = MAX_SNAPSHOT_VERTICES
+        remaining_faces = MAX_SNAPSHOT_FACES
+        truncated = len(scene_objects) > MAX_SNAPSHOT_OBJECTS
+        for obj in scene_objects[:MAX_SNAPSHOT_OBJECTS]:
             item = {"name": obj.name, "type": obj.type,
                     "matrix_world": [[float(v) for v in row] for row in obj.matrix_world]}
             if obj.type == "MESH":
-                mesh = obj.data
-                item["mesh"] = {"vertices": [[float(c) for c in v.co] for v in mesh.vertices[:MAX_VERTICES]],
-                                "faces": [[int(i) for i in p.vertices] for p in mesh.polygons[:MAX_FACES]]}
+                mesh_data, remaining_vertices, remaining_faces = snapshot_mesh(
+                    obj.data, remaining_vertices, remaining_faces
+                )
+                item["mesh"] = mesh_data
+                truncated = truncated or mesh_data["truncated"]
             objects.append(item)
         return {"scene": bpy.context.scene.name, "objects": objects,
-                "truncated": len(bpy.context.scene.objects) > MAX_OBJECTS}
+                "truncated": truncated,
+                "snapshot_limits": {
+                    "objects": MAX_SNAPSHOT_OBJECTS,
+                    "vertices": MAX_SNAPSHOT_VERTICES,
+                    "faces": MAX_SNAPSHOT_FACES,
+                }}
     if op == "object.create_mesh":
         mesh = bpy.data.meshes.new(args["name"] + "Mesh")
         mesh.from_pydata(args["vertices"], [], args["faces"])
