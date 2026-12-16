@@ -477,6 +477,7 @@ impl AgentRuntime {
             Err(error) => {
                 let message = format!("{error:?}");
                 let output = error_json(&message);
+                let record = &mut self.journal.records[record_index];
                 record.state = ExecutionState::Failed;
                 record.error = Some(message);
                 record.output_json = Some(output.clone());
