@@ -9,6 +9,11 @@ Axiom3D desktop packages are built for Linux, Windows and macOS by
 - A version tag matching v* triggers the same three-platform build matrix.
   Only after all matrix jobs succeed does one publisher job download the three
   platform artifacts and attach installer files to a single GitHub Release.
+- A branch named release/vX.Y.Z or release/vX.Y.Z-suffix also triggers the
+  matrix and publisher. The publisher creates the matching vX.Y.Z tag from that
+  branch commit; a suffix such as -alpha.1 marks it as a prerelease. This lets
+  the release be prepared through a normal branch update without racing the
+  platform build jobs.
 - A tag containing a hyphen (for example, v0.1.0-rc.1) is marked as a prerelease.
 - Installer assets are restricted to MSI/EXE, DMG, DEB/RPM and AppImage files;
   application bundle internals are not uploaded as individual release assets.
