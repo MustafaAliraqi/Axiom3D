@@ -372,7 +372,7 @@ mod atomic_save_tests {
 
     #[test]
     fn invalid_preview_scene_never_advances_canonical_revision() {
-        let mut canonical = Scene::default();
+        let canonical = Scene::default();
         let invalid = scene_validation::build_preview_scene(&serde_json::json!({
             "schema_version": 1,
             "nodes": [{
