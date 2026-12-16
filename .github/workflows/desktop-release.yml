@@ -2,7 +2,7 @@ name: Desktop Release Builds
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
     tags:
       - "v*"
     paths:
@@ -58,7 +58,7 @@ jobs:
 
   publish:
     needs: desktop
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || startsWith(github.ref, 'refs/heads/release/')
     runs-on: ubuntu-latest
     steps:
       - name: Download all platform bundles
@@ -67,12 +67,23 @@ jobs:
           pattern: Axiom3D-*
           path: release-assets
           merge-multiple: true
+      - name: Determine release tag
+        id: release
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            tag="${GITHUB_REF_NAME#release/}"
+          else
+            tag="$GITHUB_REF_NAME"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Publish one cross-platform GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          name: Axiom3D ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
+          name: Axiom3D ${{ steps.release.outputs.tag }}
+          tag_name: ${{ steps.release.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: release-assets/**/*.{msi,exe,dmg,deb,rpm,AppImage}
           fail_on_unmatched_files: true
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(steps.release.outputs.tag, '-') }}
