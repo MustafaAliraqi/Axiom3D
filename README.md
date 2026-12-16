@@ -8,7 +8,7 @@ Axiom3D is not a text-to-3D generator and does not attempt to replace every 3D a
 
 ## Status
 
-The repository is in **Phase 0 / Phase 1 foundation work**. A directory, interface, or design document does not mean a subsystem is implemented.
+The repository has completed **Phases 0–3**. A directory, interface, or design document does not mean a subsystem is implemented.
 
 - [Roadmap](ROADMAP.md)
 - [Architecture](ARCHITECTURE.md)
@@ -30,7 +30,7 @@ The repository is in **Phase 0 / Phase 1 foundation work**. A directory, interfa
 - Rust workspace for core contracts and deterministic systems.
 - TypeScript UI with a desktop shell.
 - Blender as the first real application adapter.
-- Provider-neutral model and tool interfaces.
+- Provider-neutral agent runtime with bounded tool orchestration, explicit permissions, cancellation, and an exportable execution journal.
 
 These are implementation choices, not claims that integrations are already complete.
 
