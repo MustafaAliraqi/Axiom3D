@@ -22,10 +22,12 @@ jobs:
       - name: Install Blender runtime
         run: |
           sudo apt-get update || true
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender libegl1 libgl1 libxkbcommon0 libsm6 libxrender1 libxext6
       - name: Compile bridge
         run: python -m py_compile integrations/blender/axiom_blender_bridge.py
       - name: Run bridge protocol tests
         run: python -m unittest discover -s tests -p "test_blender_bridge.py" -v
       - name: Run real Blender round-trip fixture
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: blender --background --factory-startup --python tests/blender_round_trip.py
