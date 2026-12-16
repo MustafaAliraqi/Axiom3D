@@ -48,7 +48,14 @@ Run protocol checks with CPython:
 python integrations/blender/axiom_blender_bridge.py --self-test
 ~~~
 
-A real integration test must launch Blender in background mode, negotiate
-capabilities, create and snapshot a mesh, apply a transform, render an image,
-save a .blend file and verify the artifacts. CI does not claim this Blender
-runtime test until a Blender runner has actually executed it.
+A real integration fixture is provided at tests/blender_round_trip.py. Run it from
+the repository root with:
+
+~~~sh
+blender --background --factory-startup --python tests/blender_round_trip.py
+~~~
+
+It negotiates capabilities, creates and snapshots a triangle, applies a world
+transform, renders an image, saves a .blend file and verifies both artifacts.
+CI currently verifies protocol contracts only; this runtime fixture is not claimed
+as passed until run on a machine with Blender installed.
