@@ -74,6 +74,7 @@ fn atomic_write(target: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
 
 const BLENDER_BRIDGE: &str = include_str!("../../../../integrations/blender/axiom_blender_bridge.py");
 const BLENDER_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_PROJECT_BYTES: u64 = 16 * 1024 * 1024;
 
 struct BlenderSession {
     child: Child,
@@ -110,6 +111,9 @@ fn save_scene(app: AppHandle, name: String, scene: serde_json::Value) -> Result<
     scene_validation::validate_preview_scene(&scene)?;
     let target = project_path(&app, &name)?;
     let bytes = serde_json::to_vec_pretty(&scene).map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > MAX_PROJECT_BYTES {
+        return Err(format!("Project exceeds the {} MiB size limit.", MAX_PROJECT_BYTES / (1024 * 1024)));
+    }
     atomic_write(&target, &bytes)?;
     Ok(target.to_string_lossy().into_owned())
 }
@@ -117,6 +121,10 @@ fn save_scene(app: AppHandle, name: String, scene: serde_json::Value) -> Result<
 #[tauri::command]
 fn load_scene(app: AppHandle, name: String) -> Result<serde_json::Value, String> {
     let target = project_path(&app, &name)?;
+    let metadata = fs::metadata(&target).map_err(|e| e.to_string())?;
+    if metadata.len() > MAX_PROJECT_BYTES {
+        return Err(format!("Project exceeds the {} MiB size limit.", MAX_PROJECT_BYTES / (1024 * 1024)));
+    }
     let bytes = fs::read(target).map_err(|e| e.to_string())?;
     let scene: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
     scene_validation::validate_preview_scene(&scene)?;
