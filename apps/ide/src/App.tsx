@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import Viewport, { type SceneNode } from "./Viewport";
 
@@ -24,8 +24,9 @@ export default function App(){
  const [prompt,setPrompt]=useState("");const [code,setCode]=useState(JSON.stringify({schema_version:1,nodes:initial},null,2));const [codeError,setCodeError]=useState("");const [scriptCode,setScriptCode]=useState("# Axiom3D project script\n# Scripts are editable/exportable but not executed by the UI.\n\n# Use the Blender or Godot adapter SDK from a trusted host.\n");
  const [tab,setTab]=useState<"inspector"|"code"|"script"|"history">("inspector");const [saveStatus,setSaveStatus]=useState("");const [blenderStatus,setBlenderStatus]=useState("Blender disconnected");const [agentStatus,setAgentStatus]=useState("Agent not connected");
  const [canonicalRevision,setCanonicalRevision]=useState<number|null>(null);const [canonicalError,setCanonicalError]=useState("");
+ const initialCommitStarted=useRef(false);
  const commitCanonicalScene=useCallback((scene:SceneNode[])=>{if(!isTauri())return;setCanonicalError("");void invoke<{revision:number}>("commit_scene_transaction",{scene:{schema_version:1,nodes:scene}}).then(result=>setCanonicalRevision(current=>Math.max(current??0,result.revision))).catch(error=>setCanonicalError(String(error)));},[]);
- useEffect(()=>{commitCanonicalScene(initial);},[commitCanonicalScene]);
+ useEffect(()=>{if(initialCommitStarted.current)return;initialCommitStarted.current=true;commitCanonicalScene(initial);},[commitCanonicalScene]);
  const active=nodes.find(n=>n.id===selected)??null;
  const pushHistory=useCallback((label:string,next:SceneNode[])=>setHistory(h=>[...h,{label,nodes:clone(next),at:new Date().toLocaleTimeString()}]),[]);
  const commit=(next:SceneNode[],label:string)=>{setNodes(next);setCode(JSON.stringify({schema_version:1,nodes:next},null,2));pushHistory(label,next);commitCanonicalScene(next);};
