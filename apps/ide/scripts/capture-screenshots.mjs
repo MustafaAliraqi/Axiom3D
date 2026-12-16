@@ -15,7 +15,7 @@ await page.getByRole('button', { name: 'History' }).click();
 await page.waitForTimeout(300);
 await page.screenshot({ path: new URL('ide-history.png', output).pathname, fullPage: true });
 await page.getByRole('button', { name: 'Properties' }).click();
-await page.getByRole('button', { name: 'Scene' }).click();
+await page.getByRole('button', { name: 'Scene', exact: true }).click();
 await page.waitForTimeout(300);
 await page.screenshot({ path: new URL('ide-inspector.png', output).pathname, fullPage: true });
 await browser.close();
