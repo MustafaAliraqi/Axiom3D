@@ -49,18 +49,22 @@ func _process(_delta: float) -> void:
         _buffer.clear()
         return
     _buffer.append_array(packet[1] as PackedByteArray)
-    if _buffer.size() > MAX_LINE_BYTES:
-        _send_error("", "request_too_large", "Request exceeds 4 MiB.")
-        _peer = null
-        _buffer.clear()
-        return
     while true:
         var split_at := _buffer.find(10)
         if split_at < 0:
             break
+        if split_at > MAX_LINE_BYTES:
+            _send_error("", "request_too_large", "Request exceeds 4 MiB.")
+            _peer = null
+            _buffer.clear()
+            return
         var line_bytes := _buffer.slice(0, split_at)
         _buffer = _buffer.slice(split_at + 1)
         _handle_line(line_bytes.get_string_from_utf8())
+    if _buffer.size() > MAX_LINE_BYTES:
+        _send_error("", "request_too_large", "Request exceeds 4 MiB.")
+        _peer = null
+        _buffer.clear()
 
 func _handle_line(line: String) -> void:
     var parser := JSON.new()
