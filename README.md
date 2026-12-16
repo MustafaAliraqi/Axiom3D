@@ -8,7 +8,7 @@ It is not a text-to-3D generator or a monolithic replacement for Blender, Godot,
 
 ## Current implementation status
 
-The core foundations (Phases 0–5) are implemented. Phase 6 has a working desktop/UI foundation and a persistent Blender background-session bridge for capabilities, scene snapshots and selected-primitive sync; the IDE's agent-runtime and model-provider integration is still pending. Phase 7 has core geometric/visual verification and a bounded rigid-body simulation integration. Phase 8 has an adapter SDK, a Godot plugin with a passing runtime smoke test, and verified Linux/Windows/macOS package builds. The first published GitHub Release remains pending a version tag.
+The core foundations (Phases 0–5) are implemented. Phase 6 has a working desktop/UI foundation, a persistent Blender background-session bridge, and an Ask Agent path connected to the provider-neutral runtime through a configurable OpenAI-compatible endpoint. The agent can inspect the preview scene and add or move bounded preview primitives. This is not yet a complete canonical-scene transaction workflow or a production-grade asset pipeline. Phase 7 has core geometric/visual verification and a bounded rigid-body simulation integration. Phase 8 has an adapter SDK, a Godot plugin with a passing runtime smoke test, and verified Linux/Windows/macOS package builds. The first published GitHub Release remains pending a version tag.
 
 See the [implementation roadmap](ROADMAP.md) for phase exit boundaries and verified CI evidence. Do not interpret a UI control or adapter interface as proof that an external application or model provider is connected.
 
@@ -31,7 +31,7 @@ These screenshots are captured from the running IDE frontend in CI, not hand-dra
 - **Spatial intelligence:** coordinate-frame graph, frame-aware conversions, supported constraint evaluation, impact traversal and bounded non-mutating counterfactual previews.
 - **IDE:** Three.js viewport, scene explorer, selection, transform inspector, scene JSON editor, script export, local deterministic scene commands, revision history/diff, Tauri desktop shell and a persistent Blender bridge for selected primitive sync. The local command console is not an LLM agent.
 - **Verification and simulation:** mesh/topology reports, tolerance comparisons, RGBA pixel diff, timing summaries and bounded Rapier rigid-body simulation.
-- **Adapter SDK and Godot bridge:** versioned SDK contracts and an authenticated loopback Godot 4 editor plugin. A Godot 4.4.1 editor smoke test passed (plugin startup, authentication, scene snapshot and transform write); the expanded mesh-creation and project-save runtime test is being completed.
+- **Adapter SDK and Godot bridge:** versioned SDK contracts and an authenticated loopback Godot 4 editor plugin. The expanded Godot 4.4.1 editor runtime test passed: plugin startup, authenticated loopback, fragmented JSONL request handling, scene snapshot, transform write, triangle-mesh creation and PackedScene save were exercised. Concurrency, lifecycle stress and full semantic round-trip remain unverified.
 
 ## Architecture and development
 
