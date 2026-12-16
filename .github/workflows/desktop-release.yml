@@ -37,7 +37,7 @@ jobs:
         working-directory: apps/ide
         run: npm install
       - name: Audit frontend dependencies
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
       - name: Build desktop application
         working-directory: apps/ide
         run: npm run tauri build
