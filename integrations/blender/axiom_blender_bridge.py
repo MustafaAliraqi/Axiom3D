@@ -12,6 +12,7 @@ MAX_FACES = 2_000_000
 MAX_SNAPSHOT_OBJECTS = 2_000
 MAX_SNAPSHOT_VERTICES = 25_000
 MAX_SNAPSHOT_FACES = 25_000
+MAX_SNAPSHOT_INDICES = 100_000
 SUPPORTED_OPERATIONS = {"capabilities", "scene.snapshot", "object.create_mesh",
                         "object.set_transform", "render.capture", "project.save"}
 
@@ -75,21 +76,30 @@ def validate_request(request):
             raise BridgeError("invalid_argument", "path is required")
     return request
 
-def snapshot_mesh(mesh, remaining_vertices, remaining_faces):
+def snapshot_mesh(mesh, remaining_vertices, remaining_faces, remaining_indices):
     vertex_count = len(mesh.vertices)
     face_count = len(mesh.polygons)
     if vertex_count > remaining_vertices or face_count > remaining_faces:
         return {
             "vertices": [], "faces": [],
             "vertex_count": vertex_count, "face_count": face_count,
-            "truncated": True,
-        }, remaining_vertices, remaining_faces
+            "index_count": None, "truncated": True,
+        }, remaining_vertices, remaining_faces, remaining_indices
+    index_count = 0
+    for polygon in mesh.polygons:
+        index_count += len(polygon.vertices)
+        if index_count > remaining_indices:
+            return {
+                "vertices": [], "faces": [],
+                "vertex_count": vertex_count, "face_count": face_count,
+                "index_count": index_count, "truncated": True,
+            }, remaining_vertices, remaining_faces, remaining_indices
     return {
         "vertices": [[float(c) for c in vertex.co] for vertex in mesh.vertices],
         "faces": [[int(index) for index in polygon.vertices] for polygon in mesh.polygons],
         "vertex_count": vertex_count, "face_count": face_count,
-        "truncated": False,
-    }, remaining_vertices - vertex_count, remaining_faces - face_count
+        "index_count": index_count, "truncated": False,
+    }, remaining_vertices - vertex_count, remaining_faces - face_count, remaining_indices - index_count
 
 def response(rid, result=None, error=None):
     out = {"protocol": PROTOCOL_VERSION, "request_id": rid, "ok": error is None}
@@ -137,13 +147,14 @@ def execute(request):
         objects = []
         remaining_vertices = MAX_SNAPSHOT_VERTICES
         remaining_faces = MAX_SNAPSHOT_FACES
+        remaining_indices = MAX_SNAPSHOT_INDICES
         truncated = len(scene_objects) > MAX_SNAPSHOT_OBJECTS
         for obj in scene_objects[:MAX_SNAPSHOT_OBJECTS]:
             item = {"name": obj.name, "type": obj.type,
                     "matrix_world": [[float(v) for v in row] for row in obj.matrix_world]}
             if obj.type == "MESH":
-                mesh_data, remaining_vertices, remaining_faces = snapshot_mesh(
-                    obj.data, remaining_vertices, remaining_faces
+                mesh_data, remaining_vertices, remaining_faces, remaining_indices = snapshot_mesh(
+                    obj.data, remaining_vertices, remaining_faces, remaining_indices
                 )
                 item["mesh"] = mesh_data
                 truncated = truncated or mesh_data["truncated"]
@@ -154,6 +165,7 @@ def execute(request):
                     "objects": MAX_SNAPSHOT_OBJECTS,
                     "vertices": MAX_SNAPSHOT_VERTICES,
                     "faces": MAX_SNAPSHOT_FACES,
+                    "indices": MAX_SNAPSHOT_INDICES,
                 }}
     if op == "object.create_mesh":
         mesh = bpy.data.meshes.new(args["name"] + "Mesh")
