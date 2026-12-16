@@ -1,0 +1,47 @@
+name: Desktop Release Builds
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            artifact: linux
+          - platform: windows-latest
+            artifact: windows
+          - platform: macos-latest
+            artifact: macos
+    runs-on: \${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend and Tauri CLI dependencies
+        working-directory: apps/ide
+        run: npm install
+      - name: Build desktop application
+        working-directory: apps/ide
+        run: npm run tauri build
+      - name: Upload platform bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: Axiom3D-\${{ matrix.artifact }}
+          path: apps/ide/src-tauri/target/release/bundle/**
+          if-no-files-found: error
