@@ -3,8 +3,20 @@ name: Rust CI
 on:
   push:
     branches: [main]
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
 
 permissions:
   contents: read
