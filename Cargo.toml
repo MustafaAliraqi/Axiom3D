@@ -7,6 +7,8 @@ members = [
     "crates/axiom-agent-runtime",
     "crates/axiom-blender-adapter",
     "crates/axiom-spatial",
+    "crates/axiom-verification",
+    "crates/axiom-simulation",
 ]
 
 [workspace.package]
