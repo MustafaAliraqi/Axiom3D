@@ -76,6 +76,21 @@ def response(rid, result=None, error=None):
     out["result" if error is None else "error"] = (result or {}) if error is None else {"code": error.code, "message": str(error)}
     return out
 
+@contextmanager
+def suppress_blender_stdout():
+    """Keep Blender operator status messages out of the JSONL protocol stream."""
+    sys.stdout.flush()
+    saved_stdout = os.dup(1)
+    null_stdout = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(null_stdout, 1)
+        yield
+    finally:
+        sys.stdout.flush()
+        os.dup2(saved_stdout, 1)
+        os.close(null_stdout)
+        os.close(saved_stdout)
+
 def workspace_path(raw):
     root = Path(os.environ.get("AXIOM3D_WORKSPACE", os.getcwd())).resolve()
     target = (root / raw).resolve()
@@ -129,11 +144,13 @@ def execute(request):
             scene, old = bpy.context.scene, bpy.context.scene.render.filepath
             try:
                 scene.render.filepath = str(target)
-                bpy.ops.render.render(write_still=True)
+                with suppress_blender_stdout():
+                    bpy.ops.render.render(write_still=True)
             finally:
                 scene.render.filepath = old
         else:
-            bpy.ops.wm.save_as_mainfile(filepath=str(target))
+            with suppress_blender_stdout():
+                bpy.ops.wm.save_as_mainfile(filepath=str(target))
         if not target.is_file():
             raise BridgeError("artifact_missing", "Blender did not produce the requested artifact")
         root = Path(os.environ.get("AXIOM3D_WORKSPACE", os.getcwd())).resolve()
