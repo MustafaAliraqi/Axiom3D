@@ -8,6 +8,7 @@ on:
     paths:
       - "apps/ide/**"
       - "crates/axiom-agent-runtime/**"
+      - "crates/axiom-scene-model/**"
       - "crates/axiom-blender-adapter/**"
       - "integrations/blender/**"
       - "docs/release.md"
