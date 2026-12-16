@@ -1,5 +1,5 @@
 //! Coordinate-frame-aware spatial inspection, constraint checks and bounded previews.
-use axiom_scene_model::{ConstraintKind, NodeId, RelationKind, Scene, Vec3};
+use axiom_scene_model::{ConstraintKind, NodeId, Scene, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -62,7 +62,7 @@ fn invert(m:[[f64;4];4])->Result<[[f64;4];4],SpatialError>{
     for col in 0..4{
         let pivot=(col..4).max_by(|&x,&y|a[x][col].abs().total_cmp(&a[y][col].abs())).unwrap();
         if a[pivot][col].abs()<1e-14{return Err(SpatialError::InvalidMatrix);}
-        a.swap(col,pivot);let d=a[col][col];for j in 0..8{a[col][j]/=d;}
+        a.swap(col,pivot);let d=a[col][col];for value in &mut a[col]{*value/=d;}
         for i in 0..4{if i!=col{let f=a[i][col];for j in 0..8{a[i][j]-=f*a[col][j];}}}
     }
     let mut out=[[0.;4];4];for i in 0..4{for j in 0..4{out[i][j]=a[i][j+4];}}Ok(out)
