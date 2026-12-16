@@ -16,6 +16,10 @@ def call(operation, args=None):
 def main():
     os.environ.setdefault("AXIOM3D_WORKSPACE", str(ROOT))
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.object.camera_add(location=(4, -6, 5))
+    bpy.context.scene.camera = bpy.context.object
+    bpy.ops.object.light_add(type="AREA", location=(2, -3, 5))
+    bpy.context.object.data.energy = 500
     capabilities = call("capabilities")
     assert capabilities["application"] == "Blender"
     created = call("object.create_mesh", {"name":"AxiomTriangle",
