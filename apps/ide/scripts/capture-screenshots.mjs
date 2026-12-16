@@ -1,0 +1,21 @@
+import { chromium } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+
+const base = 'http://127.0.0.1:4173';
+const output = new URL('../../../docs/screenshots/', import.meta.url);
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+page.on('pageerror', error => { throw error; });
+await page.goto(base, { waitUntil: 'networkidle' });
+await page.locator('.viewport canvas').waitFor();
+await page.waitForTimeout(1200);
+await page.screenshot({ path: new URL('ide-overview.png', output).pathname, fullPage: true });
+await page.getByRole('button', { name: 'History' }).click();
+await page.waitForTimeout(300);
+await page.screenshot({ path: new URL('ide-history.png', output).pathname, fullPage: true });
+await page.getByRole('button', { name: 'Properties' }).click();
+await page.getByRole('button', { name: 'Scene' }).click();
+await page.waitForTimeout(300);
+await page.screenshot({ path: new URL('ide-inspector.png', output).pathname, fullPage: true });
+await browser.close();
