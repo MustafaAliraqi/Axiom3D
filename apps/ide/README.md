@@ -10,7 +10,8 @@ transform diff.
 ~~~sh
 cd apps/ide
 npm install
-npm run dev
+npm run dev       # browser preview
+npm run tauri dev # native desktop shell (requires Rust and Tauri system dependencies)
 ~~~
 
 ## Current scope and limits
@@ -22,6 +23,14 @@ agent and does not call the Rust agent runtime. Scene JSON editing, selection
 synchronization, transform editing, export and history restoration are functional
 within the browser session.
 
-This frontend is not yet a native desktop shell. Persistent project storage,
-real Rust/Blender host IPC, undo transaction integration, full geometry rendering,
-and provider-backed chat remain integration work beyond this UI foundation.
+A Tauri 2 native desktop shell is included. In desktop mode, Save Project and Load
+persist the current scene JSON under the application's private AppData projects
+directory; filenames are restricted to a single .axiom.json file name. Browser
+preview falls back to downloading JSON when native storage is unavailable.
+
+The UI is not yet connected to a model provider or the Rust agent runtime, and it
+does not launch the Blender bridge. Script source is editable/exportable but never
+executed by the UI. Full geometry asset rendering, transaction-backed undo,
+multi-file project/assets, and live application IPC remain future integration work.
+The Linux desktop build is under CI verification; Windows/macOS release bundles
+are defined in the tagged release workflow but are not yet produced.
