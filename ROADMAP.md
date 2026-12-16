@@ -1,0 +1,53 @@
+# Axiom3D implementation roadmap
+
+Work proceeds in sequence. Broad bug hunting, hardening, and systematic correction are reserved for Phase 9. During implementation, only blockers that prevent the next step are fixed.
+
+| Phase | Scope | Estimate |
+|---|---|---:|
+| 0 | Product baseline, architecture, repository and CI | 3–5 workdays |
+| 1 | Project/scene model, identity, relations, representations, dependencies, transactions | 12–17 |
+| 2 | Geometry contracts, mesh path, conversion metadata, validation | 12–18 |
+| 3 | Provider-neutral Agent Harness, context, planning, tools, permissions, recovery | 12–18 |
+| 4 | Real Blender adapter and round-trip workflow | 10–16 |
+| 5 | Spatial reasoning, constraints, impact analysis, intent planning | 14–22 |
+| 6 | Integrated IDE, chat, code editor, viewport, inspector, history and diffs | 20–30 |
+| 7 | Geometric/numerical/visual verification, first simulation integration, benchmark harness | 20–30 |
+| 8 | Adapter SDK, one additional integration, packaging and first release | 15–25 |
+| 9 | Dedicated bug hunt, regression, performance, security and release stabilization | 15–25 |
+
+**First broad usable release estimate: 133–206 workdays.** At five workdays per week, approximately 27–41 weeks. This is a planning range, not a guaranteed delivery date. Advanced multi-engine support, deep CAD integrations, high-fidelity fluid/structural solvers, and broad formal guarantees are later expansion programs.
+
+## Phase exit criteria
+
+### Phase 0 — Baseline
+Deliver architecture boundaries, repository conventions, license, CI, and explicit implementation-status vocabulary.
+
+### Phase 1 — Core scene foundation
+Deliver project metadata, stable node IDs, semantic nodes, transforms, typed relationships, constraints, representation registry, dependency invalidation, revisions, and transactions. A small scene must be representable, serialized, reloaded, inspected, and edited without making mesh the canonical scene model.
+
+### Phase 2 — Geometry
+Deliver geometry-neutral contracts, one concrete geometry path, conversion provenance, tolerance policies, and validation result types. Do not label unimplemented representations as working.
+
+### Phase 3 — Agent Harness
+Deliver provider abstraction, context inspection, planning, tool routing, cancellation, permissions, structured results, and recoverable execution. The agent must call deterministic tools rather than treating generated text as execution.
+
+### Phase 4 — Blender
+Deliver a real bridge/add-on, capability negotiation, bounded read/write operations, render capture, artifact exchange, and supported-feature round-trip fixtures.
+
+### Phase 5 — Spatial intelligence
+Deliver semantic scene inspection, coordinate-frame-aware relations, constraint evaluation, dependency impact analysis, and bounded counterfactual previews.
+
+### Phase 6 — IDE
+Deliver a unified desktop workflow: chat, code, viewport, scene explorer, inspector, selection synchronization, history, and visual/geometric diffs.
+
+### Phase 7 — Verification and simulation
+Deliver reproducible geometric, numerical, and visual reports; a solver integration; and a design-intelligence benchmark. State assumptions and limits for every verification claim.
+
+### Phase 8 — First release
+Deliver a versioned adapter SDK, one additional integration selected from actual demand, packaging, examples, migration policy, and release pipeline.
+
+### Phase 9 — Final stabilization
+Perform systematic bug hunting and correction across serialization, geometry, agents, adapters, UI, security, performance, and recovery. This is the planned comprehensive correction phase.
+
+## Progress reporting
+For every phase, record actual implementation, exact tests/commands and results, limitations, and remaining work. A stub, folder, or interface alone never satisfies an exit criterion.
