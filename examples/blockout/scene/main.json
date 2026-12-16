@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "revision": 0,
+  "nodes": {
+    "block-a": {
+      "id": "block-a",
+      "name": "Block A",
+      "kind": "Object",
+      "transform": {
+        "translation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "representations": {}
+    },
+    "block-b": {
+      "id": "block-b",
+      "name": "Block B",
+      "kind": "Object",
+      "transform": {
+        "translation": {
+          "x": 2,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "representations": {}
+    }
+  },
+  "relations": [
+    {
+      "from": "block-a",
+      "to": "block-b",
+      "kind": "ConnectedTo"
+    }
+  ],
+  "constraints": [
+    {
+      "id": "spacing",
+      "kind": {
+        "Distance": {
+          "target": 2
+        }
+      },
+      "participants": [
+        "block-a",
+        "block-b"
+      ],
+      "enabled": true,
+      "driving": false,
+      "tolerance": 0.00001
+    }
+  ]
+}
