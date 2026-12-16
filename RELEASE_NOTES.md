@@ -42,8 +42,9 @@ not stored in the project or browser UI.
   live synchronization are not included.
 - The IDE preview is a validated projection into the core scene model, not yet the
   complete authoritative hybrid representation/asset editor.
-- Godot runtime verification is bounded to the tested bridge operations; broader
-  lifecycle, concurrency and malformed-packet stress coverage remains future work.
+- Godot runtime verification is bounded to the tested bridge operations and includes
+  three sequential disconnect/reconnect cycles. Multi-client concurrency, arbitrary
+  packet-boundary fuzzing and complete semantic round-trip remain future work.
 - Simulation currently focuses on bounded rigid-body behavior. Fluid, soft-body,
   structural and general-purpose constraint solving are not claimed.
 - Comprehensive cross-module bug, security, performance and recovery auditing is
