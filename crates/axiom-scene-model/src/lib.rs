@@ -447,8 +447,7 @@ mod safe_write_tests {
         fs::create_dir_all(&directory).unwrap();
 
         let scene_path = directory.join("scene.json");
-        let mut scene = Scene::default();
-        scene.revision = 1;
+        let mut scene = Scene { revision: 1, ..Scene::default() };
         scene.save_json(&scene_path).unwrap();
         scene.revision = 2;
         scene.save_json(&scene_path).unwrap();
