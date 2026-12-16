@@ -47,7 +47,9 @@ def main():
             except OSError:
                 time.sleep(0.25)
         if connected is None:
-            raise RuntimeError("Godot editor plugin did not open its loopback listener")
+            log_file.seek(0)
+            details = log_file.read().decode("utf-8", errors="replace")[-12000:]
+            raise RuntimeError(f"Godot editor plugin did not open its loopback listener. Editor log:\n{details}")
         with connected as sock:
             sock.settimeout(5)
             caps = request(sock, {
