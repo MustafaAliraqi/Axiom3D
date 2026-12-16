@@ -76,7 +76,9 @@ fn dot(a:Vec3,b:Vec3)->f64{a.x*b.x+a.y*b.y+a.z*b.z}
 fn norm(a:Vec3)->f64{dot(a,a).sqrt()}
 fn unit(a:Vec3)->Option<Vec3>{let n=norm(a);if n.is_finite()&&n>1e-14{Some(scale(a,1./n))}else{None}}
 fn quat_rotate(q:[f64;4],v:Vec3)->Vec3{
-    let [x,y,z,w]=q;let u=Vec3{x,y,z};
+    let length=q.iter().map(|value|value*value).sum::<f64>().sqrt();
+    if !length.is_finite()||length<=1e-14{return Vec3::ZERO;}
+    let [x,y,z,w]=q.map(|value|value/length);let u=Vec3{x,y,z};
     add(add(scale(u,2.*dot(u,v)),scale(v,w*w-dot(u,u))),scale(cross(u,v),2.*w))
 }
 fn cross(a:Vec3,b:Vec3)->Vec3{Vec3{x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x}}
