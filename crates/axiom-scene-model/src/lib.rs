@@ -198,9 +198,12 @@ impl Scene {
         while let Some(current)=queue.pop_front(){
             if !seen.insert(current.clone()){continue;}
             for rep in node.representations.values_mut(){
-                if rep.derived_from.contains(&current) && rep.validity==RepresentationValidity::Current {
-                    rep.validity=RepresentationValidity::Stale;
-                    invalidated.push(rep.id.clone());queue.push_back(rep.id.clone());
+                if rep.derived_from.contains(&current) {
+                    if rep.validity==RepresentationValidity::Current {
+                        rep.validity=RepresentationValidity::Stale;
+                        invalidated.push(rep.id.clone());
+                    }
+                    queue.push_back(rep.id.clone());
                 }
             }
         }
@@ -321,5 +324,27 @@ mod asset_reference_tests {
             units:None,coordinate_frame:None,tolerance:None,derived_from:vec![]});
         scene.insert_node(n).unwrap();
         assert!(matches!(scene.validate(),Err(SceneError::InvalidRepresentation(_))));
+    }
+}
+
+#[cfg(test)]
+mod stale_chain_tests {
+    use super::*;
+    #[test]
+    fn invalidation_propagates_through_already_stale_intermediate() {
+        let mut scene=Scene::default();
+        let mut node=SceneNode{id:NodeId("n".into()),name:"n".into(),kind:NodeKind::Object,
+            transform:Transform::default(),representations:BTreeMap::new()};
+        let make=|id:&str,deps:Vec<&str>,validity|RepresentationRecord{id:id.into(),
+            kind:RepresentationKind::Mesh,schema_version:1,asset_uri:format!("assets/{id}"),
+            authoritative:false,source_revision:0,validity,units:None,coordinate_frame:None,
+            tolerance:None,derived_from:deps.into_iter().map(str::to_owned).collect()};
+        node.representations.insert("a".into(),make("a",vec![],RepresentationValidity::Current));
+        node.representations.insert("b".into(),make("b",vec!["a"],RepresentationValidity::Stale));
+        node.representations.insert("c".into(),make("c",vec!["b"],RepresentationValidity::Current));
+        scene.insert_node(node).unwrap();
+        let changed=scene.invalidate_dependents(&NodeId("n".into()),"a").unwrap();
+        assert_eq!(changed,vec!["c".to_owned()]);
+        assert_eq!(scene.nodes[&NodeId("n".into())].representations["c"].validity,RepresentationValidity::Stale);
     }
 }
