@@ -21,6 +21,7 @@ permissions:
 jobs:
   godot-runtime:
     runs-on: ubuntu-22.04
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot 4.4.1
