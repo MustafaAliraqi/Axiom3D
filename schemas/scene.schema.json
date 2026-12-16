@@ -12,7 +12,7 @@
     "constraints":{"type":"array","items":{"$ref":"#/$defs/constraint"}}
   },
   "$defs":{
-    "nodeId":{"type":"object","required":["0"],"properties":{"0":{"type":"string","minLength":1}}},
+    "nodeId":{"type":"string","minLength":1},
     "vec3":{"type":"object","required":["x","y","z"],"properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"}},"additionalProperties":false},
     "transform":{"type":"object","required":["translation","rotation","scale"],"properties":{"translation":{"$ref":"#/$defs/vec3"},"rotation":{"type":"array","items":{"type":"number"},"minItems":4,"maxItems":4},"scale":{"$ref":"#/$defs/vec3"}},"additionalProperties":false},
     "node":{"type":"object","required":["id","name","kind","transform","representations"],"properties":{"id":{"$ref":"#/$defs/nodeId"},"name":{"type":"string"},"kind":{},"transform":{"$ref":"#/$defs/transform"},"representations":{"type":"object","additionalProperties":{"type":"object"}}},"additionalProperties":false},
