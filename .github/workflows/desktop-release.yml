@@ -52,6 +52,10 @@ jobs:
       - name: Audit frontend dependencies
         working-directory: apps/ide
         run: npm audit --audit-level=moderate
+      - name: Test Windows desktop host persistence
+        if: runner.os == 'Windows'
+        working-directory: apps/ide
+        run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Build desktop application
         working-directory: apps/ide
         run: npm run tauri build
