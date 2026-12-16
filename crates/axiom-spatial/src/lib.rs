@@ -58,7 +58,7 @@ fn mul(a:[[f64;4];4],b:[[f64;4];4])->[[f64;4];4]{
     let mut c=[[0.;4];4];for i in 0..4{for j in 0..4{for k in 0..4{c[i][j]+=a[i][k]*b[k][j];}}}c
 }
 fn invert(m:[[f64;4];4])->Result<[[f64;4];4],SpatialError>{
-    let mut a=[[0.;8]];for i in 0..4{for j in 0..4{a[i][j]=m[i][j];}a[i][i+4]=1.;}
+    let mut a=[[0.;8];4];for i in 0..4{for j in 0..4{a[i][j]=m[i][j];}a[i][i+4]=1.;}
     for col in 0..4{
         let pivot=(col..4).max_by(|&x,&y|a[x][col].abs().total_cmp(&a[y][col].abs())).unwrap();
         if a[pivot][col].abs()<1e-14{return Err(SpatialError::InvalidMatrix);}
