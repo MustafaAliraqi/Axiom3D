@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 const base = 'http://127.0.0.1:4173';
 const output = new URL('../../../docs/screenshots/', import.meta.url);
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, args: ['--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
 page.on('pageerror', error => { throw error; });
 await page.goto(base, { waitUntil: 'networkidle' });
