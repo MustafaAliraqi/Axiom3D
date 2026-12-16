@@ -46,5 +46,7 @@ jobs:
           git add ../../docs/screenshots/*.png
           if ! git diff --cached --quiet; then
             git commit -m "docs: refresh real IDE screenshots"
+            git fetch origin main
+            git rebase origin/main
             git push origin HEAD:main
           fi
