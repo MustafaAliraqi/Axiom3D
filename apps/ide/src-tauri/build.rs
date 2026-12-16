@@ -35,6 +35,28 @@ fn main() {
         .expect("missing embedded Axiom3D application icon");
     let png = decode_base64(&encoded);
     assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "embedded application icon is not a PNG");
-    fs::write(root.join("icons/icon.png"), png).expect("failed to materialize application icon");
+    let png_path = root.join("icons/icon.png");
+    fs::write(&png_path, &png).expect("failed to materialize PNG application icon");
+
+    // ICO may embed PNG data; this keeps the same artwork for Windows.
+    let mut ico = Vec::with_capacity(22 + png.len());
+    ico.extend_from_slice(&[0, 0, 1, 0, 1, 0]);
+    ico.extend_from_slice(&[128, 128, 0, 0, 1, 0, 32, 0]);
+    ico.extend_from_slice(&(png.len() as u32).to_le_bytes());
+    ico.extend_from_slice(&22u32.to_le_bytes());
+    ico.extend_from_slice(&png);
+    fs::write(root.join("icons/icon.ico"), ico).expect("failed to materialize ICO application icon");
+
+    // ICNS ic07 is a 128x128 PNG-backed icon element.
+    let element_size = (8 + png.len()) as u32;
+    let total_size = (8 + element_size) as u32;
+    let mut icns = Vec::with_capacity(total_size as usize);
+    icns.extend_from_slice(b"icns");
+    icns.extend_from_slice(&total_size.to_be_bytes());
+    icns.extend_from_slice(b"ic07");
+    icns.extend_from_slice(&element_size.to_be_bytes());
+    icns.extend_from_slice(&png);
+    fs::write(root.join("icons/icon.icns"), icns).expect("failed to materialize ICNS application icon");
+
     tauri_build::build()
 }
