@@ -1,0 +1,12 @@
+[package]
+name = "axiom-spatial"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+axiom-scene-model = { path = "../axiom-scene-model" }
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true
