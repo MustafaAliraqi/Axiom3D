@@ -43,5 +43,7 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Test Tauri host and agent provider
         run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Lint Tauri host and agent provider
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: Build desktop application
         run: npm run tauri build
