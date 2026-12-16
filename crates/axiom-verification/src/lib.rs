@@ -1,5 +1,5 @@
 //! Reproducible geometric, scalar numerical, visual and timing reports.
-use axiom_geometry::{IssueSeverity, Mesh, Tolerance};
+use axiom_geometry::{Mesh, Tolerance};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug, PartialEq)]
