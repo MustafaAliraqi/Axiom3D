@@ -27,6 +27,10 @@ impl OpenAiCompatibleProvider {
         let parsed = reqwest::Url::parse(&base_url)
             .map_err(|error| format!("AXIOM3D_API_BASE_URL is invalid: {error}"))?;
         let host = parsed.host_str().unwrap_or_default();
+        if host.is_empty() || !parsed.username().is_empty() || parsed.password().is_some()
+            || parsed.query().is_some() || parsed.fragment().is_some() {
+            return Err("AXIOM3D_API_BASE_URL must be a host URL without embedded credentials, query or fragment.".into());
+        }
         let loopback = matches!(host, "localhost" | "127.0.0.1" | "::1");
         if parsed.scheme() != "https" && !(parsed.scheme() == "http" && loopback) {
             return Err("The model endpoint must use HTTPS; plain HTTP is allowed only for localhost.".into());
@@ -42,6 +46,7 @@ impl OpenAiCompatibleProvider {
             return Err("AXIOM3D_MODEL cannot be empty.".into());
         }
         let client = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(90))
             .build()
             .map_err(|error| format!("Could not initialize model HTTP client: {error}"))?;
