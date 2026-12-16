@@ -385,7 +385,7 @@ mod tests {
     }
     #[test] fn unit_conversion_is_explicit_and_correct() {
         assert_eq!(LinearUnit::convert_value(1000.0,LinearUnit::Millimeter,LinearUnit::Meter).unwrap(),1.0);
-        assert_eq!(LinearUnit::convert_value(1.0,LinearUnit::Foot,LinearUnit::Inch).unwrap(),12.0);
+        assert!((LinearUnit::convert_value(1.0,LinearUnit::Foot,LinearUnit::Inch).unwrap()-12.0).abs()<1.0e-12);
     }
     #[test] fn aabb_bounds_and_intersection() {
         let a=Aabb::from_points(&[Point3{x:-1.0,y:2.0,z:0.0},Point3{x:3.0,y:4.0,z:5.0}]).unwrap();
