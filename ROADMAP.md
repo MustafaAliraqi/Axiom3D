@@ -57,7 +57,7 @@ For every phase, record actual implementation, exact tests/commands and results,
 
 - **Phase 0:** documentation baseline and Rust CI workflow have been committed.
 - **Phase 1:** initial Rust workspace, scene identity/model types, representation metadata, basic scene validation, geometry contracts, revision-checked scene transactions, and provider-neutral agent interfaces have been committed.
-- **Still required in Phase 1:** project manifest and serialization, typed constraint storage, dependency graph and stale-representation invalidation, asset-reference rules, and a complete scene persistence round trip.
+- **Phase 1 implementation:** project manifest with path validation and JSON round-trip; scene JSON serialization/load/save; typed constraints; representation dependency validation (missing edges and cycles); transitive stale invalidation; relative asset-path traversal checks; revision-checked transactions including constraint changes; and focused tests for these paths.
 - **CI:** the first run reached the formatting check and failed there; tests and Clippy were skipped by the original sequential workflow. The workflow has since been split into independent formatting, test, and Clippy jobs. A run for the revised workflow is not yet visible, so no test or lint result is claimed.
 
-This status records committed work only. It does not mark Phase 1 complete.
+**Phase 1 implementation scope is now present in the repository.** Completion remains conditional on the independent GitHub CI jobs passing; this environment has not yet returned a CI run for the latest commits, so build/test success is not claimed.
