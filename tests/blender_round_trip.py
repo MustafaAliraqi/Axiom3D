@@ -32,6 +32,7 @@ def main():
     assert len(triangle["mesh"]["vertices"]) == 3
     assert triangle["matrix_world"][0][3] == 2.0
     scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
     scene.render.resolution_x = 64
     scene.render.resolution_y = 64
     scene.render.resolution_percentage = 100
