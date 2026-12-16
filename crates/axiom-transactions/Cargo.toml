@@ -1,0 +1,9 @@
+[package]
+name = "axiom-transactions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+axiom-scene-model = { path = "../axiom-scene-model" }
+[lints]
+workspace = true
