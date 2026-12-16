@@ -45,6 +45,7 @@ These screenshots are captured from the running IDE frontend in CI, not hand-dra
 - [Adapter SDK](docs/adapter-sdk.md)
 - [Godot adapter](integrations/godot/README.md)
 - [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
 - [Desktop release process](docs/release.md)
 
 ## Verification
