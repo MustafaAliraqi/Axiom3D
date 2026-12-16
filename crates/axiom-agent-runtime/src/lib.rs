@@ -523,16 +523,18 @@ mod tests {
     struct SequenceProvider {
         responses: std::sync::Mutex<Vec<AgentResponse>>,
         calls: AtomicUsize,
+        requests: std::sync::Mutex<Vec<AgentRequest>>,
     }
     impl SequenceProvider {
         fn new(responses: Vec<AgentResponse>) -> Self {
-            Self { responses: std::sync::Mutex::new(responses), calls: AtomicUsize::new(0) }
+            Self { responses: std::sync::Mutex::new(responses), calls: AtomicUsize::new(0), requests: std::sync::Mutex::new(Vec::new()) }
         }
     }
     impl ModelProvider for SequenceProvider {
         fn provider_id(&self) -> &'static str { "test-provider" }
-        fn generate(&self, _request: &AgentRequest) -> Result<AgentResponse, AgentError> {
+        fn generate(&self, request: &AgentRequest) -> Result<AgentResponse, AgentError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
+            self.requests.lock().unwrap().push(request.clone());
             let mut responses = self.responses.lock().unwrap();
             if responses.is_empty() { return Err(AgentError::ProviderFailure("no response".into())); }
             Ok(responses.remove(0))
@@ -678,6 +680,32 @@ mod tests {
         let mut runtime = runtime(provider, PermissionPolicy::deny_all().allow_tool("bad"));
         runtime.register_tool(Arc::new(BadTool)).unwrap();
         assert!(matches!(runtime.run(TaskId::new("task-8").unwrap(), vec![]), Err(AgentError::InvalidToolOutput(_))));
+    }
+
+
+    #[test]
+    fn assistant_tool_calls_are_preserved_for_the_next_provider_turn() {
+        let provider = Arc::new(SequenceProvider::new(vec![
+            response("working", vec![ToolCall {
+                call_id: "call-1".into(), name: "echo".into(), input_json: r#"{"value":7}"#.into(),
+            }]),
+            response("finished", vec![]),
+        ]));
+        let mut runtime = runtime(provider.clone(), PermissionPolicy::deny_all().allow_tool("echo"));
+        runtime.register_tool(Arc::new(EchoTool {
+            calls: Arc::new(AtomicUsize::new(0)),
+            requires_confirmation: false,
+        })).unwrap();
+        runtime.run(TaskId::new("tool-history").unwrap(), vec![AgentMessage::user("use echo")]).unwrap();
+
+        let requests = provider.requests.lock().unwrap();
+        let second_turn = &requests[1];
+        let assistant = second_turn.messages.iter().find(|message| message.role == MessageRole::Assistant).unwrap();
+        assert_eq!(assistant.tool_calls.len(), 1);
+        assert_eq!(assistant.tool_calls[0].call_id, "call-1");
+        assert_eq!(assistant.tool_calls[0].input_json, r#"{"value":7}"#);
+        assert!(second_turn.messages.iter().any(|message| message.role == MessageRole::Tool
+            && message.tool_call_id.as_deref() == Some("call-1")));
     }
 
     #[test]
