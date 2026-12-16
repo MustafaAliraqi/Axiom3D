@@ -395,7 +395,7 @@ mod tests {
     }
     #[test] fn affine_transform_moves_points_and_rejects_singular_matrix() {
         let mut mesh=Mesh::new(vec![Point3::ORIGIN],vec![]);
-        let mut t=Transform3::default();t.matrix[0][3]=2.0;t.matrix[1][3]=-1.0;
+        let mut t=Transform3::default();t.matrix[0][3]=2.0;t.matrix[1][3] = -1.0;
         mesh.transform(t,Tolerance::default()).unwrap();
         assert_eq!(mesh.vertices[0],Point3{x:2.0,y:-1.0,z:0.0});
         let mut singular=Transform3::default();singular.matrix[2][2]=0.0;
@@ -421,7 +421,7 @@ mod tests {
     #[test] fn reflection_preserves_outward_orientation_by_reversing_winding() {
         let mut mesh=tetrahedron();
         let before=mesh.signed_volume().unwrap();
-        let mut reflection=Transform3::default();reflection.matrix[0][0]=-1.0;
+        let mut reflection=Transform3::default();reflection.matrix[0][0] = -1.0;
         mesh.transform(reflection,Tolerance::default()).unwrap();
         assert!((mesh.signed_volume().unwrap()-before).abs()<1e-12);
     }
