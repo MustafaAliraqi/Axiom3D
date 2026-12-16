@@ -8,7 +8,7 @@ It is not a text-to-3D generator or a monolithic replacement for Blender, Godot,
 
 ## Current implementation status
 
-The core foundations (Phases 0–5) are implemented. Phase 6 has a working desktop/UI foundation and a persistent Blender background-session bridge for capabilities, scene snapshots and selected-primitive sync; the IDE's agent-runtime and model-provider integration is still pending. Phase 7 has core geometric/visual verification and a bounded rigid-body simulation integration. Phase 8 has an adapter SDK, a Godot plugin and cross-platform packaging workflow; Godot runtime verification and the first published release remain pending.
+The core foundations (Phases 0–5) are implemented. Phase 6 has a working desktop/UI foundation and a persistent Blender background-session bridge for capabilities, scene snapshots and selected-primitive sync; the IDE's agent-runtime and model-provider integration is still pending. Phase 7 has core geometric/visual verification and a bounded rigid-body simulation integration. Phase 8 has an adapter SDK, a Godot plugin with a passing runtime smoke test, and verified Linux/Windows/macOS package builds. The first published GitHub Release remains pending a version tag.
 
 See the [implementation roadmap](ROADMAP.md) for phase exit boundaries and verified CI evidence. Do not interpret a UI control or adapter interface as proof that an external application or model provider is connected.
 
@@ -45,6 +45,7 @@ These screenshots are captured from the running IDE frontend in CI, not hand-dra
 - [Adapter SDK](docs/adapter-sdk.md)
 - [Godot adapter](integrations/godot/README.md)
 - [Contributing](CONTRIBUTING.md)
+- [Desktop release process](docs/release.md)
 
 ## Verification
 
@@ -52,6 +53,7 @@ These screenshots are captured from the running IDE frontend in CI, not hand-dra
 - [IDE desktop build and screenshot capture](https://github.com/MustafaAliraqi/Axiom3D/actions/workflows/ide.yml)
 - [Blender runtime round-trip](https://github.com/MustafaAliraqi/Axiom3D/actions/workflows/phase4-blender.yml)
 - [Desktop release workflow](https://github.com/MustafaAliraqi/Axiom3D/actions/workflows/desktop-release.yml)
+- [Cross-platform package build run 49706208468](https://github.com/MustafaAliraqi/Axiom3D/actions/runs/49706208468)
 
 ## License
 
