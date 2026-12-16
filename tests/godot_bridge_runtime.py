@@ -7,7 +7,7 @@ import time
 import tempfile
 
 GODOT = sys.argv[1]
-PROJECT = os.path.join(os.path.dirname(__file__), "..", "integrations", "godot", "test_project")
+PROJECT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "integrations", "godot"))
 HOST = "127.0.0.1"
 PORT = 39177
 TOKEN = "axiom3d-ci-runtime-token"
