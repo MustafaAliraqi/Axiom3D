@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agent;]
+
 use axiom_blender_adapter::{BridgeRequest, BridgeResponse, BlenderOperation, MAX_LINE_BYTES};
 use std::{
     fs,
@@ -202,7 +204,8 @@ fn main() {
             load_scene,
             blender_connect,
             blender_request,
-            blender_disconnect
+            blender_disconnect,
+            agent::agent_chat
         ])
         .run(tauri::generate_context!())
         .expect("failed to launch Axiom3D desktop shell");
