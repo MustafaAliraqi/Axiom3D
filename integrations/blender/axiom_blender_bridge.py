@@ -1,6 +1,7 @@
 """Axiom3D Blender bridge: bounded JSON Lines protocol for Blender background mode."""
 from __future__ import annotations
 import json, os, sys, traceback
+from contextlib import contextmanager
 from pathlib import Path
 
 PROTOCOL_VERSION = 1
