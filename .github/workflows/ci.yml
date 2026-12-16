@@ -23,7 +23,6 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  actions: write
   contents: read
 
 jobs:
@@ -32,35 +31,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Cancel superseded main-branch CI runs
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              branch: "main",
-              per_page: 100
-            });
-            const active = runs.filter(run => ["queued", "in_progress", "pending"].includes(run.status));
-            const latest = new Map();
-            for (const run of active) {
-              const key = String(run.workflow_id);
-              const current = latest.get(key);
-              if (!current || run.created_at > current.created_at) latest.set(key, run);
-            }
-            for (const run of active) {
-              const keep = latest.get(String(run.workflow_id));
-              if (keep && keep.id !== run.id) {
-                core.info(`Cancelling superseded run ${run.id} (${run.name})`);
-                await github.rest.actions.cancelWorkflowRun({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  run_id: run.id
-                });
-              }
-            }
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
