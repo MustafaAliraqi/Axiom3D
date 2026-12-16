@@ -40,10 +40,11 @@ class ProtocolTests(unittest.TestCase):
             BRIDGE.validate_request(dict(self.valid, operation="python.exec"))
 
     def test_response_echoes_request_id(self):
-        result = BRIDGE.handle_line(__import__("json").dumps(self.valid))
+        request = {"protocol":1,"request_id":"test-1","operation":"unsupported","args":{}}
+        result = BRIDGE.handle_line(__import__("json").dumps(request))
         self.assertEqual(result["request_id"], "test-1")
         self.assertFalse(result["ok"])
-        self.assertEqual(result["error"]["code"], "application_error")
+        self.assertEqual(result["error"]["code"], "unsupported_operation")
 
 if __name__ == "__main__":
     unittest.main()
