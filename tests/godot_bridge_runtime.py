@@ -4,6 +4,7 @@ import socket
 import subprocess
 import sys
 import time
+import tempfile
 
 GODOT = sys.argv[1]
 PROJECT = os.path.join(os.path.dirname(__file__), "..", "integrations", "godot", "test_project")
@@ -26,9 +27,10 @@ def request(sock, payload):
 
 
 def main():
+    log_file = tempfile.TemporaryFile()
     process = subprocess.Popen(
-        [GODOT, "--headless", "--editor", "--path", PROJECT, "--quit-after", "1800"],
-        stdout=subprocess.DEVNULL,
+        [GODOT, "--headless", "--editor", "--path", PROJECT],
+        stdout=log_file,
         stderr=subprocess.STDOUT,
     )
     try:
@@ -36,7 +38,9 @@ def main():
         connected = None
         while time.time() < deadline:
             if process.poll() is not None:
-                raise RuntimeError(f"Godot exited early with status {process.returncode}")
+                log_file.seek(0)
+                details = log_file.read().decode("utf-8", errors="replace")[-12000:]
+                raise RuntimeError(f"Godot exited early with status {process.returncode}. Editor log:\n{details}")
             try:
                 connected = socket.create_connection((HOST, PORT), timeout=1)
                 break
@@ -76,6 +80,7 @@ def main():
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
+        log_file.close()
 
 
 if __name__ == "__main__":
