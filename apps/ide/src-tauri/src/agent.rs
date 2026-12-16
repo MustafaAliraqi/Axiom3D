@@ -357,7 +357,7 @@ pub async fn agent_chat(prompt: String, scene: Value) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axiom_agent_runtime::{AgentMessage, TaskId, ToolCall};
+    use axiom_agent_runtime::{AgentMessage, TaskId};
     use std::{
         io::{BufRead, Read, Write},
         net::{TcpListener, TcpStream},
@@ -405,7 +405,7 @@ mod tests {
                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 body.len()
             ).unwrap();
-            stream.write_all(&body).unwrap();
+            let _ = stream.write_all(&body);
             stream.flush().unwrap();
         });
         let provider = OpenAiCompatibleProvider {
