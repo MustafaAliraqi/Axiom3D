@@ -1,9 +1,8 @@
-# Axiom3D IDE frontend
+# Axiom3D IDE
 
-A browser-based IDE foundation for the Phase 6 workflow. It provides a synchronized
-scene explorer, Three.js viewport selection, transform inspector, editable scene
-JSON, deterministic local command console, revision history and structural/
-transform diff.
+The Phase 6 desktop and browser IDE foundation. It provides a Three.js viewport,
+scene explorer, selection, transform inspector, editable scene JSON, deterministic
+local commands, revision history and structural/transform diff.
 
 ## Run
 
@@ -14,23 +13,50 @@ npm run dev       # browser preview
 npm run tauri dev # native desktop shell (requires Rust and Tauri system dependencies)
 ~~~
 
+## Blender integration
+
+The native Tauri host embeds the repository's trusted Blender JSONL bridge and
+writes it into the application's private AppData directory when connecting. It
+starts one persistent background Blender process for the session, rather than
+starting a fresh Blender process for every request.
+
+- **Connect Blender** starts the process and negotiates bridge capabilities.
+- **Blender Snapshot** reads the current background session's scene.
+- **Send Selected** sends the selected cube, sphere or plane as a mesh and applies
+  its transform.
+- **Disconnect** terminates the background Blender session.
+
+Blender must be installed and available as `blender` on PATH. If it is elsewhere,
+set `AXIOM3D_BLENDER_EXECUTABLE` to the executable path before launching the app.
+The bridge workspace and generated files are kept under the app's private
+AppData directory. Requests use bounded JSONL, request IDs, a 4 MiB line limit
+and a 30-second host timeout. The app explicitly maps its Y-up preview coordinates
+to Blender's Z-up coordinates for the supported primitive sync path.
+
+The Blender bridge protocol and persistent process round-trip passed in
+[Blender runtime run 49705912162](https://github.com/MustafaAliraqi/Axiom3D/actions/runs/49705912162).
+The Tauri desktop build, including the host commands, passed in
+[IDE build run 49705532273](https://github.com/MustafaAliraqi/Axiom3D/actions/runs/49705532273).
+The UI has not yet been driven end-to-end inside a packaged desktop window.
+
 ## Current scope and limits
 
-The viewport currently renders preview primitives (cube, sphere and plane), not
-authoritative geometry assets. The console accepts deterministic local commands:
-add cube/sphere/plane NAME, move NAME X Y Z, and delete NAME. It is not an LLM
-agent and does not call the Rust agent runtime. Scene JSON editing, selection
-synchronization, transform editing, export and history restoration are functional
-within the browser session.
+The viewport currently renders preview primitives, not authoritative Axiom geometry
+assets. The console accepts deterministic local commands: add cube/sphere/plane
+NAME, move NAME X Y Z, and delete NAME. It is not an LLM agent and does not call
+the Rust agent runtime. No production model provider is connected.
 
-A Tauri 2 native desktop shell is included. In desktop mode, Save Project and Load
-persist the current scene JSON under the application's private AppData projects
-directory; filenames are restricted to a single .axiom.json file name. Browser
-preview falls back to downloading JSON when native storage is unavailable.
+The Blender sync path currently sends one selected primitive into the background
+Blender session. It does not yet import arbitrary Blender projects, synchronize
+materials/animation/rigs, support CAD/B-Rep, or provide bidirectional live scene
+synchronization.
 
-The UI is not yet connected to a model provider or the Rust agent runtime, and it
-does not launch the Blender bridge. Script source is editable/exportable but never
-executed by the UI. Full geometry asset rendering, transaction-backed undo,
-multi-file project/assets, and live application IPC remain future integration work.
-The Linux desktop build is under CI verification; Windows/macOS release bundles
-are defined in the tagged release workflow but are not yet produced.
+In desktop mode, Save Project and Load persist the current scene JSON under the
+application's private AppData projects directory; filenames are restricted to a
+single .axiom.json file name. Browser preview falls back to downloading JSON when
+native storage is unavailable.
+
+Script source is editable/exportable but never executed by the UI. Full geometry
+asset rendering, transaction-backed undo, multi-file project/assets, the IDE's
+connection to axiom-agent-runtime, model-provider configuration, and complete
+multi-application scene synchronization remain future integration work.
