@@ -1,0 +1,25 @@
+name: Phase 4 Blender Protocol Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  blender-protocol:
+    name: Blender bridge protocol tests (CPython)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile bridge
+        run: python -m py_compile integrations/blender/axiom_blender_bridge.py
+      - name: Run bridge protocol tests
+        run: python -m unittest discover -s tests -p "test_blender_bridge.py" -v
