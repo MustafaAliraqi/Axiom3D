@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   desktop:
@@ -45,3 +45,9 @@ jobs:
           name: Axiom3D-${{ matrix.artifact }}
           path: apps/ide/src-tauri/target/release/bundle/**
           if-no-files-found: error
+      - name: Publish GitHub release assets
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: apps/ide/src-tauri/target/release/bundle/**/*
+          fail_on_unmatched_files: true
