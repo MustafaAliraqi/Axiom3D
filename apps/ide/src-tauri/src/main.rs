@@ -71,7 +71,7 @@ fn save_scene(app: AppHandle, name: String, scene: serde_json::Value) -> Result<
     if bytes.len() as u64 > MAX_PROJECT_BYTES {
         return Err(format!("Project exceeds the {} MiB size limit.", MAX_PROJECT_BYTES / (1024 * 1024)));
     }
-    write_file_safely(&target, &bytes).map_err(|error| error.to_string())?;
+    write_file_safely(&target, &bytes).map_err(|error| format!("{error:?}"))?;
     Ok(target.to_string_lossy().into_owned())
 }
 
