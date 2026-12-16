@@ -2,43 +2,56 @@
 
 **An AI-native 3D engineering environment.**
 
-Axiom3D is an agentic development environment for procedural modeling, game development, CAD, animation, VFX, and simulation. It combines a provider-neutral AI harness with a visual IDE, viewport, scene intelligence, hybrid geometry representations, and explicit verification.
+Axiom3D is an agentic development environment for game development, 3D modeling, CAD, animation, VFX and simulation. It combines a provider-neutral agent runtime with a visual IDE, hybrid scene representations, spatial intelligence, application adapters and explicit verification.
 
-Axiom3D is not a text-to-3D generator and does not attempt to replace every 3D application with one monolithic engine. Its core provides shared project, scene, identity, relationship, constraint, transaction, and verification concepts. Domain-specific geometry and execution remain in specialized systems connected through adapters.
+It is not a text-to-3D generator or a monolithic replacement for Blender, Godot, Unreal, Unity or CAD systems. Axiom3D coordinates specialist tools while keeping scene identity, geometry, constraints, provenance and validation explicit.
 
-## Status
+## Current implementation status
 
-The repository has completed **Phases 0–3**. Phases 4–8 now have substantial implementations in the repository; their remaining runtime and release verification is tracked in the [live roadmap](ROADMAP.md). A directory, interface, or design document does not mean a subsystem is implemented.
+The core foundations (Phases 0–5) are implemented. Phase 6 has a working desktop/UI foundation, but its agent-runtime and live Blender integrations are not yet connected to the UI. Phase 7 has core geometric/visual verification and a bounded rigid-body simulation integration. Phase 8 has an adapter SDK, a Godot plugin and cross-platform packaging workflow; Godot runtime verification and the first published release remain pending.
 
-- [Roadmap](ROADMAP.md)
+See the [implementation roadmap](ROADMAP.md) for phase exit boundaries and verified CI evidence. Do not interpret a UI control or adapter interface as proof that an external application or model provider is connected.
+
+## Interface preview
+
+These screenshots are captured from the running IDE frontend in CI, not hand-drawn mockups.
+
+![Axiom3D IDE overview](docs/screenshots/ide-overview.png)
+
+![Axiom3D scene inspector](docs/screenshots/ide-inspector.png)
+
+![Axiom3D revision history and visual diff](docs/screenshots/ide-history.png)
+
+## What the repository currently provides
+
+- **Scene foundation:** stable node identity, semantic relationships, typed constraints, representation registry, dependency validation/invalidation and revision-checked transactions.
+- **Geometry foundation:** vectors, points, units, affine transforms, bounds, rays, triangle meshes, topology diagnostics, tolerance policies and conversion provenance.
+- **Agent runtime core:** provider-neutral model contract, deterministic tool registry, deny-by-default permissions, separate confirmation grants, bounded execution, cancellation and execution journal. No production model provider is bundled.
+- **Blender adapter:** bounded JSONL bridge for capability negotiation, mesh snapshot/create, world-transform write, render capture and project save. A real Blender round-trip fixture is exercised in CI.
+- **Spatial intelligence:** coordinate-frame graph, frame-aware conversions, supported constraint evaluation, impact traversal and bounded non-mutating counterfactual previews.
+- **IDE:** Three.js viewport, scene explorer, selection, transform inspector, scene JSON editor, script export, local deterministic scene commands, revision history/diff and Tauri desktop shell. The local command console is not an LLM agent.
+- **Verification and simulation:** mesh/topology reports, tolerance comparisons, RGBA pixel diff, timing summaries and bounded Rapier rigid-body simulation.
+- **Adapter SDK and Godot bridge:** versioned SDK contracts and an authenticated loopback Godot 4 editor plugin. Godot editor/runtime verification is still pending.
+
+## Architecture and development
+
+- [Architecture](ARCHITECTURE.md)
+- [Roadmap and verified status](ROADMAP.md)
+- [Agent Harness contract](docs/agent-harness.md)
 - [Blender adapter](integrations/blender/README.md)
 - [Spatial intelligence](docs/spatial-intelligence.md)
-- [IDE frontend](apps/ide/README.md)
+- [IDE](apps/ide/README.md)
 - [Verification and simulation](docs/verification-and-simulation.md)
 - [Adapter SDK](docs/adapter-sdk.md)
 - [Godot adapter](integrations/godot/README.md)
-- [Architecture](ARCHITECTURE.md)
-- [Development guide](CONTRIBUTING.md)
-- [Architecture decisions](docs/decisions/)
+- [Contributing](CONTRIBUTING.md)
 
-## Principles
+## Verification
 
-1. The scene model is not a mesh.
-2. Representations have explicit ownership, provenance, validity, and conversion semantics.
-3. AI orchestrates work; deterministic systems own geometric truth.
-4. Adapters preserve domain semantics and report unsupported/lossy features.
-5. Edits are inspectable, scoped, reversible, and attributable.
-6. Formal, numerical, geometric, simulation, and perceptual verification make different claims.
-7. Core project and geometry operations do not require an LLM provider.
-
-## Initial stack
-
-- Rust workspace for core contracts and deterministic systems.
-- TypeScript UI with a desktop shell.
-- Blender as the first real application adapter.
-- Provider-neutral agent runtime with bounded tool orchestration, explicit permissions, cancellation, and an exportable execution journal.
-
-These are implementation choices, not claims that integrations are already complete.
+- [Rust workspace CI](https://github.com/MustafaAliraqi/Axiom3D/actions/workflows/ci.yml)
+- [IDE desktop build and screenshot capture](https://github.com/MustafaAliraqi/Axiom3D/actions/workflows/ide.yml)
+- [Blender runtime round-trip](https://github.com/MustafaAliraqi/Axiom3D/actions/workflows/phase4-blender.yml)
+- [Desktop release workflow](https://github.com/MustafaAliraqi/Axiom3D/actions/workflows/desktop-release.yml)
 
 ## License
 
