@@ -158,6 +158,16 @@ def execute(request):
         return {"path": str(target.relative_to(root)), "bytes": target.stat().st_size}
     raise BridgeError("unsupported_operation", "operation is not supported")
 
+def encode_response_line(payload):
+    encoded = json.dumps(payload, separators=(",", ":"))
+    if len(encoded.encode("utf-8")) > MAX_LINE_BYTES:
+        request_id = payload.get("request_id") if isinstance(payload, dict) else None
+        encoded = json.dumps(
+            response(request_id, error=BridgeError("response_too_large", "Response exceeds 4 MiB.")),
+            separators=(",", ":"),
+        )
+    return encoded
+
 def handle_line(line):
     rid = None
     try:
@@ -197,7 +207,7 @@ def main():
         print("Launch through Blender with -- --stdio", file=sys.stderr)
         return 2
     for raw in sys.stdin:
-        print(json.dumps(handle_line(raw.rstrip("\n")), separators=(",", ":")), flush=True)
+        print(encode_response_line(handle_line(raw.rstrip("\n"))), flush=True)
     return 0
 
 if __name__ == "__main__":
