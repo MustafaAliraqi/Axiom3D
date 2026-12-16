@@ -120,7 +120,7 @@ impl Scene {
         if constraint.participants.is_empty() || !constraint.tolerance.is_finite() || constraint.tolerance<0.0 {
             return Err(SceneError::InvalidConstraint(constraint.id));
         }
-        for id in &constraint.participants { if !self.nodes.contains_key(id){return Err(SceneError::MissingNode(id.clone());} }
+        for id in &constraint.participants { if !self.nodes.contains_key(id){return Err(SceneError::MissingNode(id.clone()));} }
         match &constraint.kind {
             ConstraintKind::Distance{target}|ConstraintKind::AngleRadians{target} if !target.is_finite() || *target<0.0 =>
                 return Err(SceneError::InvalidConstraint(constraint.id)),
@@ -212,5 +212,71 @@ impl Scene {
     pub fn load_json(path:impl AsRef<Path>)->Result<Self,PersistenceError>{
         let data=fs::read_to_string(path).map_err(|e|PersistenceError::Io(e.to_string()))?;
         Self::from_json(&data)
+    }
+}
+
+
+#[cfg(test)]
+mod phase1_tests {
+    use super::*;
+    fn node(id:&str)->SceneNode {
+        SceneNode{id:NodeId::new(id).unwrap(),name:id.into(),kind:NodeKind::Object,
+            transform:Transform::default(),representations:BTreeMap::new()}
+    }
+    fn rep(id:&str,deps:Vec<&str>)->RepresentationRecord {
+        RepresentationRecord{id:id.into(),kind:RepresentationKind::Mesh,schema_version:1,
+            asset_uri:format!("assets/{id}.mesh"),authoritative:false,source_revision:0,
+            validity:RepresentationValidity::Current,units:Some("m".into()),
+            coordinate_frame:Some("world".into()),tolerance:Some(1e-6),
+            derived_from:deps.into_iter().map(str::to_owned).collect()}
+    }
+    #[test]
+    fn scene_json_round_trip_preserves_semantics() {
+        let mut scene=Scene::default();
+        let mut n=node("wall");n.representations.insert("source".into(),rep("source",vec![]));
+        scene.insert_node(n).unwrap();
+        let encoded=scene.to_json_pretty().unwrap();
+        assert_eq!(Scene::from_json(&encoded).unwrap(),scene);
+    }
+    #[test]
+    fn invalidates_transitive_representation_dependents() {
+        let mut scene=Scene::default();let mut n=node("wall");
+        n.representations.insert("a".into(),rep("a",vec![]));
+        n.representations.insert("b".into(),rep("b",vec!["a"]));
+        n.representations.insert("c".into(),rep("c",vec!["b"]));
+        scene.insert_node(n).unwrap();
+        let invalidated=scene.invalidate_dependents(&NodeId("wall".into()),"a").unwrap();
+        assert_eq!(invalidated.len(),2);
+        assert_eq!(scene.nodes[&NodeId("wall".into())].representations["b"].validity,RepresentationValidity::Stale);
+        assert_eq!(scene.nodes[&NodeId("wall".into())].representations["c"].validity,RepresentationValidity::Stale);
+    }
+    #[test]
+    fn rejects_missing_representation_dependency() {
+        let mut scene=Scene::default();let mut n=node("wall");
+        n.representations.insert("b".into(),rep("b",vec!["missing"]));
+        scene.insert_node(n).unwrap();
+        assert!(matches!(scene.validate(),Err(SceneError::MissingDependency{..})));
+    }
+    #[test]
+    fn rejects_representation_dependency_cycle() {
+        let mut scene=Scene::default();let mut n=node("wall");
+        n.representations.insert("a".into(),rep("a",vec!["b"]));
+        n.representations.insert("b".into(),rep("b",vec!["a"]));
+        scene.insert_node(n).unwrap();
+        assert!(matches!(scene.validate(),Err(SceneError::DependencyCycle{..})));
+    }
+    #[test]
+    fn stores_typed_constraints_and_checks_participants() {
+        let mut scene=Scene::default();scene.insert_node(node("a")).unwrap();scene.insert_node(node("b")).unwrap();
+        scene.add_constraint(Constraint{id:"distance-1".into(),kind:ConstraintKind::Distance{target:2.0},
+            participants:vec![NodeId("a".into()),NodeId("b".into())],enabled:true,driving:true,tolerance:1e-5}).unwrap();
+        assert!(scene.validate().is_ok());
+    }
+    #[test]
+    fn rejects_parent_traversal_in_project_manifest() {
+        let manifest=ProjectManifest{format:"axiom3d-project".into(),format_version:1,project_id:"p1".into(),
+            name:"test".into(),created_unix_ms:0,scene_file:"../outside.json".into(),
+            asset_directory:"assets".into(),units:"m".into(),coordinate_system:"right-handed-z-up".into()};
+        assert_eq!(manifest.validate(),Err(PersistenceError::UnsafeProjectPath));
     }
 }
