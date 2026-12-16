@@ -168,9 +168,9 @@ func _create_mesh(args: Dictionary) -> Dictionary:
     arrays[Mesh.ARRAY_VERTEX] = points
     arrays[Mesh.ARRAY_INDEX] = indices
     var mesh := ArrayMesh.new()
-    var mesh_error := mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-    if mesh_error != OK:
-        return {"_error":"mesh_creation_failed","_message":"ArrayMesh rejected the supplied triangle data with %d." % mesh_error}
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    if mesh.get_surface_count() != 1:
+        return {"_error":"mesh_creation_failed","_message":"ArrayMesh did not create the requested triangle surface."}
     var instance := MeshInstance3D.new()
     instance.name = name
     instance.mesh = mesh
