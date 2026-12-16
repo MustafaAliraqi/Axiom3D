@@ -10,6 +10,7 @@ on:
       - "crates/axiom-agent-runtime/**"
       - "crates/axiom-blender-adapter/**"
       - "integrations/blender/**"
+      - "docs/release.md"
       - ".github/workflows/desktop-release.yml"
   workflow_dispatch:
 
