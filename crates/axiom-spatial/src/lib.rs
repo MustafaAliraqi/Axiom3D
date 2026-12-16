@@ -199,7 +199,7 @@ pub fn preview_translation(scene:&Scene,ctx:&SpatialContext,node:&NodeId,delta:V
 #[cfg(test)]
 mod tests{
     use super::*;
-    use axiom_scene_model::{Constraint,NodeKind,SceneNode,Transform};
+    use axiom_scene_model::{Constraint,NodeKind,RelationKind,SceneNode,Transform};
     use std::collections::BTreeMap;
     fn node(id:&str,p:Vec3)->SceneNode{SceneNode{id:NodeId(id.into()),name:id.into(),kind:NodeKind::Object,transform:Transform{translation:p,rotation:[0.,0.,0.,1.],scale:Vec3{x:1.,y:1.,z:1.}},representations:BTreeMap::new()}}
     fn context()->SpatialContext{SpatialContext{frames:FrameGraph::new("world").unwrap(),world_frame:"world".into(),node_frames:BTreeMap::new()}}
