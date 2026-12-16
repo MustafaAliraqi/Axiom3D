@@ -3,12 +3,12 @@
 use axiom_blender_adapter::{BridgeRequest, BridgeResponse, BlenderOperation, MAX_LINE_BYTES};
 use std::{
     fs,
-    io::{BufRead, Read, Write},
+    io::{BufRead, Write},
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{mpsc, Mutex},
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager, State};
 
