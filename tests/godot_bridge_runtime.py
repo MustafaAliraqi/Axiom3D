@@ -26,7 +26,7 @@ def read_response(sock):
 
 
 def request(sock, payload, fragmented=False, split_utf8=False):
-    encoded = (json.dumps(payload) + "\n").encode("utf-8")
+    encoded = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
     if split_utf8:
         first_non_ascii = next(index for index, byte in enumerate(encoded) if byte >= 0x80)
         split = first_non_ascii + 1
