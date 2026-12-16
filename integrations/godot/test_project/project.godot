@@ -1,0 +1,12 @@
+; Minimal project used by the Axiom3D Godot bridge runtime smoke test.
+config_version=5
+
+[application]
+config/name="Axiom3D Bridge Runtime Test"
+run/main_scene="res://main.tscn"
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/axiom3d_bridge/plugin.cfg")
+
+[axiom3d/godot_bridge]
+token="axiom3d-ci-runtime-token"
