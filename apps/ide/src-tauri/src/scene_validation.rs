@@ -43,9 +43,11 @@ pub fn validate_preview_scene(value: &Value) -> Result<Value, String> {
     if nodes.len() > MAX_PREVIEW_NODES {
         return Err(format!("preview scene exceeds the {MAX_PREVIEW_NODES} node limit"));
     }
-    let mut model = Scene::default();
-    model.schema_version = schema_version as u32;
-    model.revision = revision;
+    let mut model = Scene {
+        schema_version: schema_version as u32,
+        revision,
+        ..Scene::default()
+    };
 
     for (index, node) in nodes.iter().enumerate() {
         let id = node.get("id").and_then(Value::as_str)
