@@ -49,7 +49,7 @@ impl SimulationWorld {
         for _ in 0..count{
             self.pipeline.step(&gravity,&params,&mut self.islands,&mut self.broad_phase,&mut self.narrow_phase,
                 &mut self.bodies,&mut self.colliders,&mut self.impulse_joints,&mut self.multibody_joints,
-                &mut self.ccd_solver,&(),&());
+                &mut self.ccd_solver,None,&(),&());
             self.steps+=1;
         }
         Ok(self.report())
