@@ -180,6 +180,10 @@ func _save_project(args: Dictionary) -> Dictionary:
     var relative := str(args.get("path", ""))
     if relative.is_empty() or relative.begins_with("/") or relative.contains("..") or not relative.ends_with(".tscn"):
         return {"_error":"unsafe_path","_message":"Use a relative .tscn path inside res://axiom3d_exports/."}
+    var export_dir := ProjectSettings.globalize_path("res://axiom3d_exports")
+    var dir_error := DirAccess.make_dir_recursive_absolute(export_dir)
+    if dir_error != OK and dir_error != ERR_ALREADY_EXISTS:
+        return {"_error":"directory_failed","_message":"Could not create export directory."}
     var target := "res://axiom3d_exports/" + relative.get_file()
     var packed := PackedScene.new()
     var pack_error := packed.pack(root)
