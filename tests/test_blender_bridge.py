@@ -60,25 +60,41 @@ class ProtocolTests(unittest.TestCase):
             vertices=[SimpleNamespace(co=(0.0, 0.0, 0.0)) for _ in range(3)],
             polygons=[SimpleNamespace(vertices=(0, 1, 2))],
         )
-        snapshot, remaining_vertices, remaining_faces = BRIDGE.snapshot_mesh(mesh, 3, 1)
+        snapshot, remaining_vertices, remaining_faces, remaining_indices = BRIDGE.snapshot_mesh(mesh, 3, 1, 3)
         self.assertFalse(snapshot["truncated"])
         self.assertEqual(snapshot["vertex_count"], 3)
         self.assertEqual(snapshot["face_count"], 1)
+        self.assertEqual(snapshot["index_count"], 3)
         self.assertEqual(remaining_vertices, 0)
         self.assertEqual(remaining_faces, 0)
+        self.assertEqual(remaining_indices, 0)
 
     def test_oversized_snapshot_mesh_omits_geometry_explicitly(self):
         mesh = SimpleNamespace(
             vertices=[SimpleNamespace(co=(0.0, 0.0, 0.0)) for _ in range(4)],
             polygons=[SimpleNamespace(vertices=(0, 1, 2))],
         )
-        snapshot, remaining_vertices, remaining_faces = BRIDGE.snapshot_mesh(mesh, 3, 1)
+        snapshot, remaining_vertices, remaining_faces, remaining_indices = BRIDGE.snapshot_mesh(mesh, 3, 1, 3)
         self.assertTrue(snapshot["truncated"])
         self.assertEqual(snapshot["vertices"], [])
         self.assertEqual(snapshot["faces"], [])
         self.assertEqual(snapshot["vertex_count"], 4)
         self.assertEqual(remaining_vertices, 3)
         self.assertEqual(remaining_faces, 1)
+        self.assertEqual(remaining_indices, 3)
+
+    def test_snapshot_mesh_rejects_excessive_polygon_indices(self):
+        mesh = SimpleNamespace(
+            vertices=[SimpleNamespace(co=(0.0, 0.0, 0.0)) for _ in range(4)],
+            polygons=[SimpleNamespace(vertices=(0, 1, 2, 3))],
+        )
+        snapshot, remaining_vertices, remaining_faces, remaining_indices = BRIDGE.snapshot_mesh(mesh, 4, 1, 3)
+        self.assertTrue(snapshot["truncated"])
+        self.assertEqual(snapshot["index_count"], 4)
+        self.assertEqual(snapshot["vertices"], [])
+        self.assertEqual(remaining_vertices, 4)
+        self.assertEqual(remaining_faces, 1)
+        self.assertEqual(remaining_indices, 3)
 
 if __name__ == "__main__":
     unittest.main()
