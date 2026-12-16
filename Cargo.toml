@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/axiom-scene-model",
+    "crates/axiom-geometry",
+    "crates/axiom-transactions",
+    "crates/axiom-agent-runtime",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/MustafaAliraqi/Axiom3D"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
