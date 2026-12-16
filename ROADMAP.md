@@ -61,3 +61,11 @@ For every phase, record actual implementation, exact tests/commands and results,
 - **CI:** the first run reached the formatting check and failed there; tests and Clippy were skipped by the original sequential workflow. The workflow has since been split into independent formatting, test, and Clippy jobs. A run for the revised workflow is not yet visible, so no test or lint result is claimed.
 
 **Phase 1 — COMPLETE.** The dedicated GitHub Actions verification run on commit `9d22078d66973d7f47e4cedcc5e5996d49739af6` completed successfully: formatting, `cargo test --workspace --all-targets`, and `cargo clippy --workspace --all-targets -- -D warnings` all passed. The formatter normalizes files in the CI runner before checking them; this does not commit formatting changes back to the repository.
+
+
+- **Phase 2 implementation:** geometry-neutral tolerance and conversion contracts; explicit conversion provenance (representation kinds, approximation class, topology/parameter preservation declarations, revisions, frames, units, tool and information-loss notes); vector/point primitives; linear-unit conversion; coordinate-frame IDs; affine transform validation; AABBs; rays; triangles; indexed triangle meshes; mesh merge/transform/bounds/area/signed-volume operations; topology diagnostics; and structured validation reports.
+- **Phase 2 validation boundary:** the mesh validator reports index errors, non-finite vertices, degenerate faces, boundary edges, non-manifold edges, and inconsistent adjacent winding. Boundary/winding findings are warnings because open surfaces can be intentional. Self-intersection detection, full solid validity, and non-mesh geometry kernels are not claimed.
+- **Phase 2 tests:** 13 focused geometry tests cover tolerance rejection, units, AABB, affine transforms/singular matrices, mesh topology, signed volume, winding under reflection, index validation, merge offsets, conversion provenance, and degenerate faces.
+- **Phase 2 CI:** Rust CI and the dedicated workspace verification workflow both passed on commit `2ced107209ef9a9bdf0183b3b15fd9b225479f47`: formatting, all workspace tests, and Clippy with warnings denied.
+ 
+**Phase 2 — COMPLETE.** The first broad implementation of the geometry contracts and triangle-mesh path is committed. Comprehensive cross-module bug hunting remains reserved for Phase 9.
