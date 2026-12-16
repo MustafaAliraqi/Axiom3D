@@ -83,6 +83,18 @@ impl ProjectManifest {
         let manifest:Self=serde_json::from_str(input).map_err(|e|PersistenceError::Json(e.to_string()))?;
         manifest.validate()?; Ok(manifest)
     }
+    pub fn save_json(&self,path:impl AsRef<Path>)->Result<(),PersistenceError>{
+        let path=path.as_ref();let data=self.to_json_pretty()?;
+        let mut temp=path.as_os_str().to_owned();temp.push(format!(".{}.tmp",std::process::id()));
+        let temp=Path::new(&temp);
+        fs::write(temp,data).map_err(|e|PersistenceError::Io(e.to_string()))?;
+        if let Err(e)=fs::rename(temp,path){let _=fs::remove_file(temp);return Err(PersistenceError::Io(e.to_string()));}
+        Ok(())
+    }
+    pub fn load_json(path:impl AsRef<Path>)->Result<Self,PersistenceError>{
+        let data=fs::read_to_string(path).map_err(|e|PersistenceError::Io(e.to_string()))?;
+        Self::from_json(&data)
+    }
     pub fn validate(&self)->Result<(),PersistenceError>{
         if self.format!="axiom3d-project" || self.format_version!=1 || self.project_id.trim().is_empty()
             || self.name.trim().is_empty() || self.scene_file.trim().is_empty()
@@ -149,7 +161,7 @@ impl Scene {
             let authoritative:BTreeSet<_>=node.representations.values().filter(|r|r.authoritative&&r.validity==RepresentationValidity::Current).map(|r|&r.id).collect();
             if authoritative.len()>1{return Err(SceneError::MultipleAuthoritativeRepresentations(node.id.clone()));}
             for (key,r) in &node.representations {
-                if key!=&r.id||r.id.trim().is_empty()||r.schema_version==0||r.tolerance.is_some_and(|v|!v.is_finite()||v<0.0) {
+                if key!=&r.id||r.id.trim().is_empty()||r.schema_version==0||r.asset_uri.trim().is_empty()||!safe_asset_reference(&r.asset_uri)||r.tolerance.is_some_and(|v|!v.is_finite()||v<0.0) {
                     return Err(SceneError::InvalidRepresentation(key.clone()));
                 }
             }
@@ -298,5 +310,22 @@ mod manifest_tests {
             name:"Demo".into(),created_unix_ms:42,scene_file:"scene/main.json".into(),
             asset_directory:"assets".into(),units:"m".into(),coordinate_system:"right-handed-z-up".into()};
         assert_eq!(ProjectManifest::from_json(&m.to_json_pretty().unwrap()).unwrap(),m);
+    }
+}
+
+#[cfg(test)]
+mod asset_reference_tests {
+    use super::*;
+    #[test]
+    fn rejects_asset_path_traversal() {
+        let mut scene=Scene::default();
+        let mut n=SceneNode{id:NodeId("asset".into()),name:"asset".into(),kind:NodeKind::Object,
+            transform:Transform::default(),representations:BTreeMap::new()};
+        n.representations.insert("mesh".into(),RepresentationRecord{id:"mesh".into(),
+            kind:RepresentationKind::Mesh,schema_version:1,asset_uri:"../../secret.mesh".into(),
+            authoritative:true,source_revision:0,validity:RepresentationValidity::Current,
+            units:None,coordinate_frame:None,tolerance:None,derived_from:vec![]});
+        scene.insert_node(n).unwrap();
+        assert!(matches!(scene.validate(),Err(SceneError::InvalidRepresentation(_))));
     }
 }
