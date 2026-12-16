@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -37,3 +37,24 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Build desktop application
         run: npm run tauri build
+      - name: Install Playwright for real UI screenshots
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Capture IDE screenshots
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 > /tmp/axiom-vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 2
+          done
+          node scripts/capture-screenshots.mjs
+      - name: Commit refreshed screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ../../docs/screenshots/*.png
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: refresh real IDE screenshots"
+            git push origin HEAD:main
+          fi
