@@ -271,7 +271,8 @@ fn blender_disconnect(state: State<'_, BlenderSessionState>) -> Result<(), Strin
     Ok(())
 }
 
-fn main() {
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
     tauri::Builder::default()
         .manage(BlenderSessionState::default())
         .manage(CanonicalSceneState::default())
